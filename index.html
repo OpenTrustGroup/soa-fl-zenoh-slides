@@ -43,6 +43,7 @@ pre .c{color:#6f88ad} pre .k{color:#f2b545} pre .s{color:#8fe3b0}
 .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:18px 20px}
 .card h3{font-size:21px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
 .card p,.card li{font-size:17px;line-height:1.5}
+.card.small-li li{font-size:15px;line-height:1.4;margin:3px 0}
 .card.a{border-top:4px solid var(--accent)} .card.y{border-top:4px solid var(--accent2)} .card.r{border-top:4px solid var(--warn)} .card.b{border-top:4px solid var(--blue)} .card.v{border-top:4px solid var(--violet)}
 .pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:#21375e;color:#cfe3ff;margin:2px 4px 2px 0}
 .pill.a{background:#13463f;color:#9ff3e6} .pill.y{background:#4a3a12;color:#ffd98a} .pill.r{background:#4a1d1f;color:#ffb3b1}
@@ -830,6 +831,27 @@ KM              : zeroize(DEK_R)   <span class="c">逾 15 分鐘自動過期</sp
       <div class="card b" style="margin-bottom:12px"><h3>可選變化</h3><ul><li><b>Envelope</b>：每份資料一把新 DEK，以 KM 的 KEK 包裝隨資料傳送</li><li><b>KM 端加解密（Pattern A）</b>：小資料、呼叫者不得持有金鑰時使用</li></ul></div>
       <div class="card y"><h3>已知邊界與下一步</h3><ul><li>同輪成員共用金鑰：AAD 中的 sender 是成員間的標籤，<b>不能區分成員彼此</b> → 規劃每幀簽章</li><li>同一輪內的重放尚未阻擋（無序號）</li><li>參與者名單（admission policy）、硬體 RoT、TEE 皆有擴充點</li></ul></div>
     </div>
+  </div>
+</section>
+
+<!-- ZENOH-USAGE ─────────────────────────────── -->
+<section class="slide">
+  <h2>FL 應用程式用到的 Zenoh：只有四個基本操作</h2><div class="bar"></div>
+  <table style="font-size:13.5px" class="tight">
+    <tr><th style="width:15%">操作</th><th style="width:17%">誰用</th><th style="width:27%">Key expression</th><th>用途</th></tr>
+    <tr><td><b>queryable</b> + reply</td><td>Key Manager</td><td><code>otg/key-manager/v1</code></td><td>收 VM 的請求（ECDSA 簽章），回覆簽章過的回應；格式錯誤時回錯誤</td></tr>
+    <tr><td></td><td>Aggregator</td><td><code>otg/fl/round</code></td><td>回答「目前開著哪一輪」的 round id；兩輪之間不回答</td></tr>
+    <tr><td><b>get</b></td><td>Edge / Aggregator</td><td><code>otg/key-manager/v1</code></td><td>兩者：要挑戰值、取 round key；Aggregator 另外開輪、關輪</td></tr>
+    <tr><td></td><td>Edge</td><td><code>otg/fl/round</code></td><td>向 aggregator 查目前的輪次</td></tr>
+    <tr><td><b>put</b></td><td>Aggregator</td><td><code>otg/fl/global</code></td><td>發布加密的全域模型（等待 edge 回應期間重送，間隔 2 秒起倍增至 32 秒）</td></tr>
+    <tr><td></td><td>Edge</td><td><code>otg/fl/delta/&lt;edge&gt;</code></td><td>發布加密的模型更新</td></tr>
+    <tr><td></td><td>Edge</td><td><code>otg/fl/done/&lt;edge&gt;</code></td><td>最後一輪：確認已收到最終模型</td></tr>
+    <tr><td><b>subscriber</b></td><td>Edge</td><td><code>otg/fl/global</code></td><td>接收全域模型</td></tr>
+    <tr><td></td><td>Aggregator</td><td><code>otg/fl/delta/*</code>、<code>otg/fl/done/*</code></td><td>以萬用字元收所有 edge 的更新；最後一輪另收完成確認</td></tr>
+  </table>
+  <div class="cols c2" style="margin-top:10px">
+    <div class="card a small-li"><h3>連線與傳送設定</h3><ul><li>Guest VM：<code>client</code> 模式，經 vsock 連 host 上的 Zenoh router（測試中由測試程式擔任），再由它轉接到 KM；連不上時持續重試最多 120 秒（Zenoh 預設 1–4 秒退避）</li><li>Key Manager：<code>peer</code> 模式，只監聽 vsock，關閉 multicast / gossip 探索</li><li><code>put</code> 使用 <code>CongestionControl::Block</code>：壅塞時等待而不丟棄（大模型幀不能掉）</li></ul></div>
+    <div class="card y small-li"><h3>沒有用到的</h3><ul><li>declare_publisher、liveliness、storage、querier、共享記憶體</li><li>Zenoh 的 TLS / mTLS 與 ACL：此版本只有 vsock 連線；前幾頁介紹的是跨網路部署時的設計</li><li>安全性全在應用層：KM 訊息以 ECDSA 簽章（round key 另以 ECIES / AES-GCM 包裝），FL 訊息以 round key 做 AES-GCM 加密</li></ul></div>
   </div>
 </section>
 
