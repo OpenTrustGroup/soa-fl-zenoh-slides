@@ -1,0 +1,1032 @@
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隱私運算 SOA 架構設計 — 以隱私聯邦學習為例，與 Eclipse Zenoh</title>
+<style>
+:root{
+  --bg:#0b1424; --panel:#12203a; --panel2:#182a4a; --line:#2a4068;
+  --text:#e6edf7; --mute:#9db0cc; --accent:#3cc8b4; --accent2:#f2b545;
+  --warn:#ef6f6c; --blue:#5aa9ff; --violet:#b38cff; --ok:#57d38c;
+  --mono:"JetBrains Mono","Fira Code",Consolas,"Liberation Mono",monospace;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#050a14;color:var(--text);font-family:var(--sans);overflow:hidden}
+#deck{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center}
+.slide{position:absolute;inset:0;background:radial-gradient(1200px 700px at 85% -10%,#173058 0%,var(--bg) 55%);
+  padding:56px 72px 60px;display:none;flex-direction:column;overflow:hidden;border-radius:6px}
+.slide.active{display:flex;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.slide::after{content:attr(data-n);position:absolute;right:28px;bottom:18px;color:var(--mute);font-size:14px}
+.slide .foot{position:absolute;left:72px;bottom:18px;color:#5e7396;font-size:13px}
+h1{font-size:46px;line-height:1.25;font-weight:800;letter-spacing:.5px}
+h2{font-size:34px;font-weight:800;margin-bottom:6px}
+h2 .tag{font-size:15px;font-weight:600;color:var(--bg);background:var(--accent);border-radius:4px;padding:3px 9px;margin-left:12px;vertical-align:middle}
+.sub{color:var(--mute);font-size:18px;margin-bottom:22px}
+.bar{width:64px;height:4px;background:var(--accent);border-radius:2px;margin:10px 0 18px}
+p,li{font-size:20px;line-height:1.55}
+ul{padding-left:24px}
+li{margin:5px 0}
+li::marker{color:var(--accent)}
+b,strong{color:#fff}
+.hl{color:var(--accent)} .hl2{color:var(--accent2)} .warn{color:var(--warn)} .ok{color:var(--ok)} .blue{color:var(--blue)} .vio{color:var(--violet)}
+code,.mono{font-family:var(--mono);font-size:.88em;color:#bfe9e2}
+pre{font-family:var(--mono);font-size:14.5px;line-height:1.45;background:#081122;border:1px solid var(--line);border-radius:8px;padding:14px 16px;color:#cfe3ff;white-space:pre;overflow:hidden}
+pre .c{color:#6f88ad} pre .k{color:#f2b545} pre .s{color:#8fe3b0}
+.cols{display:grid;gap:22px;flex:1;min-height:0}
+.c2{grid-template-columns:1fr 1fr} .c3{grid-template-columns:repeat(3,1fr)} .c4{grid-template-columns:repeat(4,1fr)}
+.c64{grid-template-columns:1.5fr 1fr} .c46{grid-template-columns:1fr 1.5fr}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card h3{font-size:21px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.card p,.card li{font-size:17px;line-height:1.5}
+.card.a{border-top:4px solid var(--accent)} .card.y{border-top:4px solid var(--accent2)} .card.r{border-top:4px solid var(--warn)} .card.b{border-top:4px solid var(--blue)} .card.v{border-top:4px solid var(--violet)}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:#21375e;color:#cfe3ff;margin:2px 4px 2px 0}
+.pill.a{background:#13463f;color:#9ff3e6} .pill.y{background:#4a3a12;color:#ffd98a} .pill.r{background:#4a1d1f;color:#ffb3b1}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;line-height:1.4}
+th{color:var(--accent);font-weight:700;background:#0f1d36;position:sticky;top:0}
+td:first-child{font-weight:700;color:#fff;white-space:nowrap}
+tr.z td{background:rgba(60,200,180,.08)}
+table.tight th,table.tight td{padding:6px 9px}
+.big{font-size:26px;line-height:1.5}
+.quote{border-left:4px solid var(--accent2);padding:10px 18px;background:rgba(242,181,69,.07);border-radius:0 8px 8px 0;font-size:21px}
+.center{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;height:100%}
+.num{font-size:42px;font-weight:800;color:var(--accent);line-height:1}
+.step{display:flex;gap:14px;align-items:flex-start;margin:8px 0}
+.step .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--bg);font-weight:800;display:grid;place-items:center;font-size:17px}
+.step p{font-size:18px}
+svg text{font-family:var(--sans)}
+.small{font-size:15px;color:var(--mute)}
+.yes{color:var(--ok);font-weight:700} .no{color:var(--warn);font-weight:700} .mid{color:var(--accent2);font-weight:700}
+#progress{position:fixed;left:0;top:0;height:3px;background:var(--accent);transition:width .3s;z-index:9}
+#hint{position:fixed;right:14px;top:10px;color:#4f6386;font-size:12px;z-index:9}
+.agenda li{font-size:22px;margin:9px 0}
+.tl li{font-size:16.5px;margin:3px 0;line-height:1.45}
+.agenda li span{color:var(--mute);font-size:16px;margin-left:8px}
+@media print{
+  html,body{overflow:visible;background:#fff}
+  #deck{position:static;transform:none!important;width:auto;height:auto}
+  .slide{display:flex!important;position:relative;width:1280px;height:720px;page-break-after:always;animation:none}
+  #progress,#hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="hint">← → / 空白鍵 換頁 · F 全螢幕 · Home/End</div>
+<div id="deck">
+
+<!-- 1 ─────────────────────────────── -->
+<section class="slide">
+  <div class="center">
+    <div class="pill a" style="font-size:15px">Privacy Computing · Service-Oriented Architecture</div>
+    <h1 style="margin-top:18px">隱私運算 SOA 架構設計<br><span class="hl">以隱私聯邦學習（Privacy-based FL）為例</span></h1>
+    <div class="bar"></div>
+    <p class="big" style="color:var(--mute)">跨 VM（L2）服務解耦 · Eclipse Zenoh 通訊匯流排 · Key Manager（目標：TEE）· Round Key 端到端加密</p>
+    <p style="margin-top:40px;color:#7d92b5;font-size:17px">Open Trust Group · 客戶技術簡報</p>
+  </div>
+</section>
+
+<!-- 2 ─────────────────────────────── -->
+<section class="slide">
+  <h2>議程</h2><div class="bar"></div>
+  <div class="cols c2">
+    <ol class="agenda" style="padding-left:28px">
+      <li>挑戰：車載 AI 個人化 vs. 資料隱私</li>
+      <li>深度學習基礎 <span>聯邦學習、LoRA 與 llama.cpp 的角色</span></li>
+      <li>SOA 三層模型與服務解耦 <span>L1 / L2 / L3</span></li>
+      <li>案例：隱私聯邦學習的架構與流程</li>
+      <li>Eclipse Zenoh 詳解 <span>角色、拓撲、傳輸</span></li>
+      <li>跨網際網路的隱私：TLS / mTLS</li>
+    </ol>
+    <ol class="agenda" start="7" style="padding-left:28px">
+      <li>ACL 存取控制機制</li>
+      <li>為什麼 Zenoh 如此有彈性</li>
+      <li>為什麼 Zenoh 適合聯邦學習</li>
+      <li>與其他 FL 通訊方式比較</li>
+      <li><b class="hl2">已有 mTLS，為何還需要 Round Key？</b></li>
+      <li>目前狀態與 Flower 框架對接規劃</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 3 ─────────────────────────────── -->
+<section class="slide">
+  <h2>挑戰：讓車載 AI 越用越懂你，但資料不離車</h2><div class="bar"></div>
+  <div class="cols c3">
+    <div class="card a"><h3>🚗 需求</h3>
+      <ul><li>車載 LLM 助理（llama.cpp）需依駕駛習慣個人化</li><li>整個車隊的經驗要能匯整成更好的全域模型</li><li>即時、低功耗、可跨 VM／跨網路部署</li></ul></div>
+    <div class="card r"><h3>🔒 限制</h3>
+      <ul><li>座艙對話、行車資料屬<b>個人隱私</b>，不得離開車輛信任域</li><li>中間的網路、路由器、雲端皆<b>不可預設可信</b></li><li>法規：個資保護、資料在地化</li></ul></div>
+    <div class="card y"><h3>💡 解法</h3>
+      <ul><li><b>聯邦學習</b>：在車上做 LoRA 微調，只上傳 adapter 增量</li><li>更新以 <b>AES-256-GCM</b> 加密，金鑰由 <b>Key Manager</b>（目標部署於 TEE）發放</li><li>所有元件是解耦的 <b>SOA 服務</b>，經 <b>Zenoh</b> 互通</li></ul></div>
+  </div>
+  <p class="quote" style="margin-top:20px">設計原則：原始資料永遠不離車；跨越邊界的只有「加密的模型更新」，只在受信任的 Aggregator 內解密。以 TEE 為信任根（設計目標），不需要 FHE / MPC 的高昂運算成本。</p>
+</section>
+
+<!-- DL1 ─────────────────────────────── -->
+<section class="slide">
+  <h2>深度學習基礎（1）：模型是一個「有很多旋鈕的函數」</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <ul>
+        <li><b>神經網路</b>：把輸入 x 映射成輸出 y 的函數 <code>y = f(x; W)</code>，<b>W 是權重（參數）</b>—— 就是那些「旋鈕」</li>
+        <li><b>每一層</b>：線性變換 <code>W·x + b</code>，再經過非線性啟動函數（ReLU、GELU…）；多層堆疊才能表達複雜的關係</li>
+        <li><b>學到的知識全部存在權重裡</b>：同一個網路架構，換一組權重就是另一個模型</li>
+        <li><b>大型語言模型（LLM）</b>：由數十層 Transformer 組成，參數以十億計 —— 7B 模型約 70 億個參數，fp16 約 13–14 GB，4-bit 量化約 4 GB</li>
+      </ul>
+    </div>
+    <div>
+      <svg viewBox="0 0 560 400" width="100%">
+        <g font-size="14" fill="#fff" text-anchor="middle">
+          <g stroke="#2f4e7d" stroke-width="1.2">
+            <line x1="80" y1="110" x2="230" y2="80"/><line x1="80" y1="110" x2="230" y2="160"/><line x1="80" y1="110" x2="230" y2="240"/><line x1="80" y1="110" x2="230" y2="320"/>
+            <line x1="80" y1="200" x2="230" y2="80"/><line x1="80" y1="200" x2="230" y2="160"/><line x1="80" y1="200" x2="230" y2="240"/><line x1="80" y1="200" x2="230" y2="320"/>
+            <line x1="80" y1="290" x2="230" y2="80"/><line x1="80" y1="290" x2="230" y2="160"/><line x1="80" y1="290" x2="230" y2="240"/><line x1="80" y1="290" x2="230" y2="320"/>
+            <line x1="230" y1="80" x2="380" y2="120"/><line x1="230" y1="80" x2="380" y2="200"/><line x1="230" y1="80" x2="380" y2="280"/>
+            <line x1="230" y1="160" x2="380" y2="120"/><line x1="230" y1="160" x2="380" y2="200"/><line x1="230" y1="160" x2="380" y2="280"/>
+            <line x1="230" y1="240" x2="380" y2="120"/><line x1="230" y1="240" x2="380" y2="200"/><line x1="230" y1="240" x2="380" y2="280"/>
+            <line x1="230" y1="320" x2="380" y2="120"/><line x1="230" y1="320" x2="380" y2="200"/><line x1="230" y1="320" x2="380" y2="280"/>
+            <line x1="380" y1="120" x2="500" y2="200"/><line x1="380" y1="200" x2="500" y2="200"/><line x1="380" y1="280" x2="500" y2="200"/>
+          </g>
+          <circle cx="80" cy="110" r="18" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="80" cy="200" r="18" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="80" cy="290" r="18" fill="#1d3a66" stroke="#5aa9ff"/>
+          <circle cx="230" cy="80" r="18" fill="#16443f" stroke="#3cc8b4"/><circle cx="230" cy="160" r="18" fill="#16443f" stroke="#3cc8b4"/><circle cx="230" cy="240" r="18" fill="#16443f" stroke="#3cc8b4"/><circle cx="230" cy="320" r="18" fill="#16443f" stroke="#3cc8b4"/>
+          <circle cx="380" cy="120" r="18" fill="#16443f" stroke="#3cc8b4"/><circle cx="380" cy="200" r="18" fill="#16443f" stroke="#3cc8b4"/><circle cx="380" cy="280" r="18" fill="#16443f" stroke="#3cc8b4"/>
+          <circle cx="500" cy="200" r="20" fill="#3a3216" stroke="#f2b545"/>
+          <text x="80" y="360" fill="#5aa9ff">輸入 x</text><text x="305" y="375" fill="#3cc8b4">隱藏層（權重 W）</text><text x="500" y="250" fill="#f2b545">輸出 y</text>
+          <text x="155" y="40" fill="#9db0cc" font-size="13">每條連線 = 一個權重</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- DL2 ─────────────────────────────── -->
+<section class="slide">
+  <h2>深度學習基礎（2）：模型怎麼「學」——訓練迴圈與生命週期</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <div class="step"><div class="n">1</div><p><b>前向傳播</b>：把一批訓練資料送進模型，得到預測</p></div>
+      <div class="step"><div class="n">2</div><p><b>損失函數</b>：量化預測與正確答案的差距（loss）</p></div>
+      <div class="step"><div class="n">3</div><p><b>反向傳播</b>：算出每個權重對 loss 的影響，即梯度 <code>∂L/∂W</code></p></div>
+      <div class="step"><div class="n">4</div><p><b>梯度下降</b>：<code>W ← W − η·∂L/∂W</code>，往讓 loss 變小的方向微調權重</p></div>
+      <div class="step"><div class="n">5</div><p><b>重複</b>：跑過整個資料集許多次（epoch），直到 loss 收斂</p></div>
+      <p class="quote" style="margin-top:14px;font-size:18px">關鍵：<b>訓練時資料與權重必須在同一個地方</b>。傳統做法是把資料集中到資料中心 —— 這正是隱私問題的來源。</p>
+    </div>
+    <div>
+      <div class="card b" style="margin-bottom:12px"><h3><span class="pill">①</span>預訓練（Pre-training）</h3><p>巨量公開資料、資料中心 GPU 叢集、數週到數月；得到通用的基礎模型（如開源 LLM）。</p></div>
+      <div class="card a" style="margin-bottom:12px"><h3><span class="pill a">②</span>微調（Fine-tuning）<span class="pill y">隱私資料在這裡</span></h3><p>用少量、特定場景的資料讓模型「更懂這個任務 / 這位使用者」。個人化資料只在這個階段需要。</p></div>
+      <div class="card y"><h3><span class="pill y">③</span>推論（Inference）</h3><p>部署到車上回答問題、做判斷；只用權重，不再更新。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- DL3 ─────────────────────────────── -->
+<section class="slide">
+  <h2>聯邦學習扮演什麼角色？——讓「微調」走到資料身邊</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <svg viewBox="0 0 560 300" width="100%">
+        <defs><marker id="fa" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ef6f6c"/></marker>
+        <marker id="fb" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3cc8b4"/></marker></defs>
+        <g font-size="13" fill="#fff" text-anchor="middle">
+          <text x="135" y="22" fill="#ef6f6c" font-size="15" font-weight="700">集中式：資料 → 雲端</text>
+          <rect x="85" y="40" width="100" height="44" rx="8" fill="#3a1f24" stroke="#ef6f6c"/><text x="135" y="67">雲端訓練</text>
+          <rect x="20" y="200" width="70" height="40" rx="6" fill="#1d3a66"/><text x="55" y="225">車 A</text>
+          <rect x="100" y="200" width="70" height="40" rx="6" fill="#1d3a66"/><text x="135" y="225">車 B</text>
+          <rect x="180" y="200" width="70" height="40" rx="6" fill="#1d3a66"/><text x="215" y="225">車 C</text>
+          <line x1="55" y1="198" x2="115" y2="88" stroke="#ef6f6c" stroke-width="2" marker-end="url(#fa)"/><line x1="135" y1="198" x2="135" y2="88" stroke="#ef6f6c" stroke-width="2" marker-end="url(#fa)"/><line x1="215" y1="198" x2="155" y2="88" stroke="#ef6f6c" stroke-width="2" marker-end="url(#fa)"/>
+          <text x="135" y="275" fill="#ef6f6c">上傳原始私密資料</text>
+          <text x="420" y="22" fill="#3cc8b4" font-size="15" font-weight="700">聯邦式：模型 → 資料</text>
+          <rect x="360" y="40" width="120" height="44" rx="8" fill="#16443f" stroke="#3cc8b4"/><text x="420" y="67">Aggregator</text>
+          <rect x="305" y="200" width="70" height="40" rx="6" fill="#1d3a66"/><text x="340" y="217">車 A</text><text x="340" y="233" font-size="11" fill="#9db0cc">本地訓練</text>
+          <rect x="385" y="200" width="70" height="40" rx="6" fill="#1d3a66"/><text x="420" y="217">車 B</text><text x="420" y="233" font-size="11" fill="#9db0cc">本地訓練</text>
+          <rect x="465" y="200" width="70" height="40" rx="6" fill="#1d3a66"/><text x="500" y="217">車 C</text><text x="500" y="233" font-size="11" fill="#9db0cc">本地訓練</text>
+          <line x1="345" y1="198" x2="395" y2="88" stroke="#3cc8b4" stroke-width="2" marker-end="url(#fb)"/><line x1="420" y1="198" x2="420" y2="88" stroke="#3cc8b4" stroke-width="2" marker-end="url(#fb)"/><line x1="495" y1="198" x2="445" y2="88" stroke="#3cc8b4" stroke-width="2" marker-end="url(#fb)"/>
+          <text x="420" y="275" fill="#3cc8b4">只回傳模型更新</text>
+        </g>
+      </svg>
+      <div class="card a" style="margin-top:6px"><p><b>FedAvg</b>：<code>w<sub>global</sub> = Σ<sub>k</sub> (n<sub>k</sub> / n) · w<sub>k</sub></code><br>以各參與者的樣本數加權平均它們訓練後的權重。</p></div>
+    </div>
+    <div>
+      <ul>
+        <li><b>在生命週期中的位置</b>：負責「微調 / 持續學習」，讓模型從<b>分散、私密、不能集中</b>的資料學習</li>
+        <li><b>資料不動，模型動</b>：一輪 = 下發全域模型 → 各端本地訓練 → 回傳更新 → 聚合成新的全域模型</li>
+        <li><b>得到的是「整個車隊的經驗」</b>，而不是任何一位駕駛的資料</li>
+        <li><b>FL 的難題</b>：資料分佈不均（non-IID）、裝置異質、連線時有時無、<b class="hl2">每輪的通訊量</b></li>
+        <li><b class="warn">FL 本身不等於隱私</b>：模型更新仍可能被反推出訓練資料（梯度反演、成員推論）→ 本案以 <b>round key + Key Manager</b> 保護傳輸中的更新（匯流排 / router 看不到明文）；對 aggregator 與最終模型的洩漏，需另加 secure aggregation / 差分隱私</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- DL4 ─────────────────────────────── -->
+<section class="slide">
+  <h2>LoRA 扮演什麼角色？——只訓練、只傳送「一小片」</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <svg viewBox="0 0 560 230" width="100%">
+        <g font-size="15" fill="#fff" text-anchor="middle">
+          <rect x="10" y="20" width="170" height="170" fill="#26324a" stroke="#6f88ad"/><text x="95" y="100" font-size="22" font-weight="800">W₀</text><text x="95" y="125" fill="#9db0cc" font-size="13">d × d · 凍結</text>
+          <text x="208" y="112" font-size="28" fill="#9db0cc">+</text>
+          <rect x="235" y="20" width="26" height="170" fill="#16443f" stroke="#3cc8b4"/><text x="248" y="212" fill="#3cc8b4">B</text><text x="248" y="228" fill="#9db0cc" font-size="11">d × r</text>
+          <text x="282" y="112" font-size="22" fill="#9db0cc">×</text>
+          <rect x="300" y="92" width="170" height="26" fill="#16443f" stroke="#3cc8b4"/><text x="385" y="82" fill="#3cc8b4">A</text><text x="385" y="140" fill="#9db0cc" font-size="11">r × d</text>
+          <text x="520" y="112" font-size="16" fill="#3cc8b4" font-weight="700">r ≪ d</text>
+        </g>
+      </svg>
+      <p style="font-size:18px"><code>W' = W₀ + B·A</code>：原權重 W₀ 凍結不動，只訓練兩個細長矩陣 A、B（低秩 rank r）。</p>
+      <table style="margin-top:10px">
+        <tr><th>規模（估算）</th><th>全參數</th><th>LoRA</th></tr>
+        <tr><td>一層 d = 4096，r = 8</td><td>16,777,216</td><td>65,536（0.39%）</td></tr>
+        <tr><td>7B 級 LLM，q / v 投影，32 層</td><td>≈ 13.5 GB（fp16）</td><td>≈ 420 萬參數 ≈ 8.4 MB</td></tr>
+      </table>
+    </div>
+    <div>
+      <ul>
+        <li><b>通訊</b>：每輪只傳 adapter（MB 級），不傳整個模型（GB 級）—— 大幅降低每輪通訊量（FL 的主要瓶頸之一）</li>
+        <li><b>車端較易負擔</b>：可訓練梯度與優化器狀態只剩 A、B，大幅縮小；仍需完整的前向 / 反向傳播，且基礎模型要常駐記憶體</li>
+        <li><b>基礎模型共享</b>：W₀ 預先安裝在每台車上、大家相同；<b>adapter = 個人化知識 = 唯一需要傳輸與加密的東西</b></li>
+        <li><b>熱插拔</b>：推論時合併 W₀ + B·A，或依場景切換不同 adapter</li>
+        <li><b>注意</b>：FedAvg 分別平均 A 與 B 只是近似（平均(B)·平均(A) ≠ 平均(B·A)）；FLoRA（Wang et al., NeurIPS 2024，堆疊式聚合）等研究提出改進</li>
+        <li><b>本案 Demo</b>：<code>lora8</code> 是這個結構的縮小版（凍結 8×8 層 + rank-2 adapter）；llama.cpp 上游還不能訓練 LoRA，llama.cpp 版 Demo 先做全參數微調</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- DL5 ─────────────────────────────── -->
+<section class="slide">
+  <h2>串起來：本案的學習鏈 <span class="tag">目標設計；Demo：llama.cpp 全參數微調 stories260K</span></h2><div class="bar"></div>
+  <svg viewBox="0 0 1136 250" width="100%">
+    <defs><marker id="ch" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9db0cc"/></marker></defs>
+    <g font-size="14" fill="#fff" text-anchor="middle">
+      <rect x="5" y="60" width="160" height="100" rx="12" fill="#13284a" stroke="#5aa9ff"/><text x="85" y="95" font-weight="700" fill="#5aa9ff">① 預訓練 LLM</text><text x="85" y="120" fill="#cfe3ff" font-size="12">資料中心 · 公開資料</text><text x="85" y="140" fill="#cfe3ff" font-size="12">基礎模型 W₀</text>
+      <rect x="195" y="60" width="160" height="100" rx="12" fill="#13284a" stroke="#5aa9ff"/><text x="275" y="95" font-weight="700" fill="#5aa9ff">② 安裝到車上</text><text x="275" y="120" fill="#cfe3ff" font-size="12">W₀ 凍結</text><text x="275" y="140" fill="#cfe3ff" font-size="12">（深度學習）</text>
+      <rect x="385" y="60" width="160" height="100" rx="12" fill="#16443f" stroke="#3cc8b4"/><text x="465" y="95" font-weight="700" fill="#3cc8b4">③ 車上 LoRA 微調</text><text x="465" y="120" fill="#cfe3ff" font-size="12">私密對話只在車上</text><text x="465" y="140" fill="#cfe3ff" font-size="12">產出 adapter（LoRA）</text>
+      <rect x="575" y="60" width="160" height="100" rx="12" fill="#2a2150" stroke="#b38cff"/><text x="655" y="95" font-weight="700" fill="#b38cff">④ round key 加密</text><text x="655" y="120" fill="#ddd0ff" font-size="12">Key Manager 發鑰</text><text x="655" y="140" fill="#ddd0ff" font-size="12">經 Zenoh 傳送</text>
+      <rect x="765" y="60" width="160" height="100" rx="12" fill="#3a3216" stroke="#f2b545"/><text x="845" y="95" font-weight="700" fill="#f2b545">⑤ FedAvg 聚合</text><text x="845" y="120" fill="#ffe7b0" font-size="12">Aggregator 內解密</text><text x="845" y="140" fill="#ffe7b0" font-size="12">（聯邦學習）</text>
+      <rect x="955" y="60" width="175" height="100" rx="12" fill="#16443f" stroke="#3cc8b4"/><text x="1042" y="95" font-weight="700" fill="#3cc8b4">⑥ 全域 adapter</text><text x="1042" y="120" fill="#cfe3ff" font-size="12">加密下發、車上熱載入</text><text x="1042" y="140" fill="#cfe3ff" font-size="12">下一輪再從 ③ 開始</text>
+      <line x1="165" y1="110" x2="193" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#ch)"/><line x1="355" y1="110" x2="383" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#ch)"/><line x1="545" y1="110" x2="573" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#ch)"/><line x1="735" y1="110" x2="763" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#ch)"/><line x1="925" y1="110" x2="953" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#ch)"/>
+      <path d="M1042 162 C 1042 230, 465 230, 465 164" fill="none" stroke="#3cc8b4" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ch)"/>
+    </g>
+  </svg>
+  <div class="cols c3" style="margin-top:6px;flex:none">
+    <div class="card b"><h3>深度學習</h3><p>提供模型與「本地訓練」的能力；車上推論與微調都靠它。</p></div>
+    <div class="card a"><h3>聯邦學習</h3><p>決定「誰在哪裡訓練、怎麼匯整」：資料不動、模型動，得到車隊共同的經驗。</p></div>
+    <div class="card y"><h3>LoRA</h3><p>決定「訓練和傳送什麼」：只有 MB 級的 adapter，讓車上訓練與每輪傳輸都可行，也讓加密的對象很小。</p></div>
+  </div>
+  <p class="small" style="margin-top:10px">接下來：這條鏈上的每個方塊，如何拆成獨立的 SOA 服務、跑在不同的 VM，並透過 Zenoh 連起來。</p>
+</section>
+
+<!-- LLAMA-ROLE ─────────────────────────────── -->
+<section class="slide">
+  <h2>llama.cpp 的角色：車上的 LLM 引擎</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <table>
+        <tr><th>學習鏈上的工作</th><th>llama.cpp 上游現況</th></tr>
+        <tr><td>載入量化模型、車上推論</td><td class="ok">成熟（GGUF 格式，純 C/C++）</td></tr>
+        <tr><td>掛載 / 熱換 LoRA adapter</td><td class="ok">支援</td></tr>
+        <tr><td>以本地資料評估（loss）</td><td class="ok">支援</td></tr>
+        <tr><td>全參數微調</td><td class="mid">可用（FP32，上游標示開發中）</td></tr>
+        <tr><td>LoRA 微調</td><td class="no">尚未進上游（提案審查中）</td></tr>
+      </table>
+      <p class="small" style="margin-top:10px">業界的 LoRA 訓練多用 PyTorch + PEFT（Python / GPU）；車上精簡的 Linux VM 沒有這套環境，llama.cpp 是能直接放進去的引擎。</p>
+    </div>
+    <div>
+      <div class="card a" style="margin-bottom:12px"><h3>本案怎麼用它</h3>
+        <ul><li>只用 llama.cpp 的公開 API，寫一個小工具 <code>fl_llama</code>：<code>train</code> / <code>eval</code></li>
+        <li>完全靜態連結、不需動態載入器，直接放進 guest VM（約 6 MB）</li>
+        <li>以我們的建置系統編譯，輸出與 llama.cpp 官方建置逐位元相同</li></ul></div>
+      <div class="card y" style="margin-bottom:12px"><h3>目前的選擇</h3><p>上游還不能訓練 LoRA，所以 Demo 先做<b>全參數微調</b>小模型 stories260K（29 萬參數，每輪傳 1.2 MB）。LoRA 訓練進上游後，同一條加密鏈改傳 adapter 即可。</p></div>
+      <div class="card b"><h3>與 Flower 的分工</h3><p>Flower 決定誰、何時、怎麼聚合（編排）；llama.cpp 是每台車上真正改權重的引擎。兩者可以同時使用。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ─────────────────────────────── -->
+<section class="slide">
+  <h2>SOA 三層模型：位置透明的服務存取</h2><div class="bar"></div>
+  <div class="cols c46">
+    <div>
+      <div class="card b" style="margin-bottom:14px"><h3><span class="pill">L1</span>VM 內（intra-VM）</h3><p>消費者與提供者在同一個 guest VM。</p></div>
+      <div class="card a" style="margin-bottom:14px"><h3><span class="pill a">L2</span>跨 VM（cross-VM）<span class="pill y">本案重點</span></h3><p>消費者存取另一個 guest VM 中的服務，例如 Edge VM → Aggregator VM。</p></div>
+      <div class="card v"><h3><span class="pill">L3</span>Hypervisor 層</h3><p>服務位於 host / hypervisor（TEE），例如 <b>Key Manager</b>。</p></div>
+    </div>
+    <div>
+      <svg viewBox="0 0 640 470" width="100%">
+        <rect x="10" y="10" width="620" height="450" rx="16" fill="#0e1a30" stroke="#2a4068"/>
+        <text x="30" y="40" fill="#9db0cc" font-size="15">Hypervisor / Host（L3）</text>
+        <rect x="40" y="60" width="260" height="250" rx="12" fill="#13284a" stroke="#5aa9ff"/>
+        <text x="60" y="88" fill="#5aa9ff" font-size="16" font-weight="700">Guest VM A</text>
+        <rect x="60" y="105" width="100" height="44" rx="8" fill="#1d3a66"/><text x="110" y="132" fill="#fff" font-size="14" text-anchor="middle">Consumer</text>
+        <rect x="180" y="105" width="100" height="44" rx="8" fill="#1d3a66"/><text x="230" y="132" fill="#fff" font-size="14" text-anchor="middle">Provider</text>
+        <line x1="160" y1="127" x2="180" y2="127" stroke="#5aa9ff" stroke-width="3"/>
+        <text x="170" y="172" fill="#5aa9ff" font-size="14" text-anchor="middle">L1</text>
+        <rect x="340" y="60" width="260" height="250" rx="12" fill="#13284a" stroke="#3cc8b4"/>
+        <text x="360" y="88" fill="#3cc8b4" font-size="16" font-weight="700">Guest VM B</text>
+        <rect x="420" y="105" width="120" height="44" rx="8" fill="#16443f"/><text x="480" y="132" fill="#fff" font-size="14" text-anchor="middle">Provider</text>
+        <path d="M110 149 C 110 230, 480 230, 480 149" fill="none" stroke="#3cc8b4" stroke-width="3" stroke-dasharray="7 5"/>
+        <text x="295" y="232" fill="#3cc8b4" font-size="15" text-anchor="middle" font-weight="700">L2（vsock / 網路）</text>
+        <rect x="190" y="360" width="260" height="70" rx="12" fill="#2a2150" stroke="#b38cff"/>
+        <text x="320" y="392" fill="#b38cff" font-size="16" text-anchor="middle" font-weight="700">L3 服務：Key Manager（TEE）</text>
+        <text x="320" y="414" fill="#cdbbff" font-size="13" text-anchor="middle">Rust · RustCrypto</text>
+        <path d="M110 149 L 260 360" fill="none" stroke="#b38cff" stroke-width="2.5" stroke-dasharray="4 5"/>
+        <text x="150" y="290" fill="#b38cff" font-size="15" font-weight="700">L3</text>
+      </svg>
+      <p class="small">位置透明：消費者以「設定」決定綁定同 VM、跨 VM 或 hypervisor 的提供者，程式碼不變。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 ─────────────────────────────── -->
+<section class="slide">
+  <h2>案例架構：隱私聯邦學習（解耦的 SOA 服務）</h2><div class="bar"></div>
+  <svg viewBox="0 0 1136 480" width="100%" style="flex:1">
+    <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3cc8b4"/></marker>
+    <marker id="arv" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b38cff"/></marker></defs>
+    <rect x="0" y="0" width="1136" height="480" rx="16" fill="#0e1a30" stroke="#2a4068"/>
+    <text x="20" y="30" fill="#9db0cc" font-size="15">Hypervisor 平台（同一台車載主機）</text>
+    <!-- edge -->
+    <rect x="30" y="50" width="330" height="270" rx="14" fill="#13284a" stroke="#5aa9ff" stroke-width="2"/>
+    <text x="50" y="80" fill="#5aa9ff" font-size="19" font-weight="800">Edge VM（資料擁有者）</text>
+    <rect x="50" y="100" width="290" height="56" rx="9" fill="#1d3a66"/><text x="195" y="124" fill="#fff" font-size="16" text-anchor="middle">Trainer：llama.cpp + LoRA</text><text x="195" y="145" fill="#9db0cc" font-size="13" text-anchor="middle">私密座艙資料只在這裡</text>
+    <rect x="50" y="170" width="290" height="56" rx="9" fill="#1d3a66"/><text x="195" y="203" fill="#fff" font-size="16" text-anchor="middle">Encryptor / Decryptor（AES-256-GCM）</text>
+    <rect x="50" y="240" width="290" height="56" rx="9" fill="#183457"/><text x="195" y="273" fill="#cfe3ff" font-size="15" text-anchor="middle">zenoh session（client）</text>
+    <!-- router -->
+    <rect x="420" y="150" width="296" height="120" rx="14" fill="#16443f" stroke="#3cc8b4" stroke-width="2"/>
+    <text x="568" y="185" fill="#3cc8b4" font-size="19" font-weight="800" text-anchor="middle">Zenoh Router（L2 匯流排）</text>
+    <text x="568" y="212" fill="#cff" font-size="14" text-anchor="middle">listen vsock/&lt;cid&gt;:7447</text>
+    <text x="568" y="236" fill="#9ff3e6" font-size="14" text-anchor="middle">只轉送密文：otg/fl/**</text>
+    <text x="568" y="257" fill="#9ff3e6" font-size="13" text-anchor="middle">（不持有任何 round key）</text>
+    <!-- aggregator -->
+    <rect x="776" y="50" width="330" height="270" rx="14" fill="#13284a" stroke="#f2b545" stroke-width="2"/>
+    <text x="796" y="80" fill="#f2b545" font-size="19" font-weight="800">Aggregator VM</text>
+    <rect x="796" y="100" width="290" height="56" rx="9" fill="#3a3216"/><text x="941" y="133" fill="#fff" font-size="16" text-anchor="middle">Decryptor</text>
+    <rect x="796" y="170" width="290" height="56" rx="9" fill="#3a3216"/><text x="941" y="203" fill="#fff" font-size="16" text-anchor="middle">Aggregator（FedAvg）</text>
+    <rect x="796" y="240" width="290" height="56" rx="9" fill="#3a3216"/><text x="941" y="273" fill="#fff" font-size="16" text-anchor="middle">Re-encrypt + Model Distributor</text>
+    <!-- km -->
+    <rect x="378" y="350" width="380" height="110" rx="14" fill="#2a2150" stroke="#b38cff" stroke-width="2"/>
+    <text x="568" y="384" fill="#b38cff" font-size="19" font-weight="800" text-anchor="middle">Key Manager（L3 · Rust · 目標 TEE）</text>
+    <text x="568" y="410" fill="#ddd0ff" font-size="14" text-anchor="middle">open_round / provision_key / close_round</text>
+    <text x="568" y="434" fill="#ddd0ff" font-size="14" text-anchor="middle">ECDSA 雙向驗證 · ECIES(P-256) 包裝 DEK_R</text>
+    <!-- arrows -->
+    <line x1="360" y1="200" x2="418" y2="200" stroke="#3cc8b4" stroke-width="3" marker-end="url(#ar)"/>
+    <line x1="716" y1="200" x2="774" y2="200" stroke="#3cc8b4" stroke-width="3" marker-end="url(#ar)"/>
+    <line x1="774" y1="235" x2="718" y2="235" stroke="#3cc8b4" stroke-width="3" marker-end="url(#ar)"/>
+    <line x1="418" y1="235" x2="362" y2="235" stroke="#3cc8b4" stroke-width="3" marker-end="url(#ar)"/>
+    <text x="389" y="190" fill="#3cc8b4" font-size="13" text-anchor="middle">②</text>
+    <text x="745" y="190" fill="#3cc8b4" font-size="13" text-anchor="middle">③</text>
+    <text x="745" y="255" fill="#3cc8b4" font-size="13" text-anchor="middle">④</text>
+    <text x="389" y="255" fill="#3cc8b4" font-size="13" text-anchor="middle">⑤</text>
+    <path d="M195 320 L 378 400" stroke="#b38cff" stroke-width="2.5" stroke-dasharray="6 5" fill="none" marker-end="url(#arv)"/>
+    <path d="M941 320 L 758 400" stroke="#b38cff" stroke-width="2.5" stroke-dasharray="6 5" fill="none" marker-end="url(#arv)"/>
+    <text x="236" y="350" fill="#b38cff" font-size="14" text-anchor="end">① 每輪一次：取得 DEK_R</text>
+    <text x="888" y="350" fill="#b38cff" font-size="14">① open_round + 取得 DEK_R</text>
+  </svg>
+  <p class="small">控制路徑（虛線，每輪一次）經 Key Manager；資料路徑（實線，大量張量）在 VM 內本地以 AES-GCM 加解密 —— Key Manager 不在資料路徑上，不成為吞吐瓶頸。Trainer 的 Demo：llama.cpp 在 edge VM 內微調 stories260K（見「Demo 更新」頁）。</p>
+</section>
+
+<!-- 6 ─────────────────────────────── -->
+<section class="slide">
+  <h2>一輪聯邦學習的流程</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <div class="step"><div class="n">1</div><p><b>開輪 / 發鑰</b>：Aggregator 呼叫 <code>open_round(purpose)</code>，取得隨機 128-bit round id；各 VM 以 <code>provision_key(R)</code> 取得<b>同一把</b> <code>DEK_R</code>，以各自的臨時公鑰 ECIES 包裝。</p></div>
+      <div class="step"><div class="n">2</div><p><b>加密下發全域模型</b>：Aggregator 以 <code>AES-256-GCM(DEK_R)</code> 加密目前的全域 adapter，發佈到 <code>otg/fl/global</code>。</p></div>
+      <div class="step"><div class="n">3</div><p><b>本地訓練並加密回傳</b>：Edge 解密、載入全域 adapter，以私密資料做 LoRA 微調，將新的 adapter 加密發佈到 <code>otg/fl/delta/&lt;vm&gt;</code>。</p></div>
+      <div class="step"><div class="n">4</div><p><b>解密並聚合</b>：Aggregator 在 VM 內解密，FedAvg 聚合（明文只存在於受信任的 Aggregator VM 記憶體中）。</p></div>
+      <div class="step"><div class="n">5</div><p><b>關輪</b>：<code>close_round</code> 後 Key Manager 將 <code>DEK_R</code> 歸零（zeroize）；下一輪重新開輪、換新金鑰。</p></div>
+    </div>
+    <div>
+      <div class="card a" style="margin-bottom:14px"><h3>跨越 VM 邊界的只有</h3>
+        <ul><li>非機密的 <b>round id</b>（是能力憑證，不是 bearer secret；KM 依 VM 身分授權）</li><li><b>密文</b>（AES-GCM，round id 綁進 AAD）</li><li>金鑰只以 <b>ECIES 包裝</b>形式出現</li></ul></div>
+      <div class="card y"><h3>Round 生命週期的防護</h3>
+        <ul><li>只有開輪的 VM 能關輪</li><li>開輪 15 分鐘後自動過期</li><li>每個 VM 最多 8 個開啟中的輪次（防擠占）</li><li>狀態只存記憶體；KM 重啟後舊挑戰全部失效</li><li>請求帶一次性挑戰：簽發不留狀態，用過的挑戰記到過期為止</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 ─────────────────────────────── -->
+<section class="slide">
+  <h2>服務分解：每個能力都是一個獨立 SOA 服務</h2><div class="bar"></div>
+  <table>
+    <tr><th>部署位置</th><th>服務</th><th>Zenoh 介面（範例）</th><th>可以獨立替換 / 擴充</th></tr>
+    <tr><td>Edge VM（guest）</td><td>Trainer（目標：llama.cpp + LoRA；Demo：llama.cpp 微調 stories260K，及小型 LoRA <code>lora8</code>）· Encryptor / Decryptor</td><td><code>put otg/fl/delta/&lt;vm&gt;</code> · <code>sub otg/fl/global</code></td><td>換模型（LLM / VLM / 異常偵測）不影響其他服務</td></tr>
+    <tr><td>Aggregator VM（guest）</td><td>Decryptor · Aggregator（FedAvg）· Re-encrypt + Distributor</td><td><code>sub otg/fl/delta/*</code> · <code>put otg/fl/global</code></td><td>FedAvg → FedProx / 穩健聚合，介面不變</td></tr>
+    <tr><td>Hypervisor（TEE，L3）</td><td>Key Manager（Rust）：金鑰發放（已實作）；KM 端加解密、簽章驗證（規劃中）</td><td>queryable <code>otg/key-manager/v1</code>：<code>open_round</code> · <code>provision_key</code> · <code>close_round</code></td><td>軟體 RoT → 硬體 RoT，經 <code>RootOfTrust</code> 介面，協定不變</td></tr>
+    <tr><td>傳輸</td><td>Eclipse Zenoh（Rust）· zenoh-pico（C，MCU）</td><td>vsock（VM↔host，Demo 已用）· TCP / TLS / QUIC（跨網路，規劃）</td><td>換連線方式只改設定檔，不改程式</td></tr>
+  </table>
+  <div class="cols c3" style="margin-top:18px;flex:none">
+    <div class="card a"><h3>同一流程，三種場景</h3><p>車載 LLM 副駕個人化（主場景）· 預測性維護（CAN / 遙測）· ADAS / 駕駛監控（VLM）</p></div>
+    <div class="card b"><h3>加密建構元件</h3><p>AES-256-GCM · ECIES（ECDH P-256 + HKDF-SHA256）· ECDSA · 純 Rust 的 RustCrypto</p></div>
+    <div class="card v"><h3>信任根</h3><p>目標：TEE 中的 Key Manager。Demo 中 KM 是一般系統服務、使用建置時產生的開發金鑰（軟體 RoT）；量產換硬體 RoT 或 TEE 原生加密。</p></div>
+  </div>
+</section>
+
+<!-- 8 ─────────────────────────────── -->
+<section class="slide">
+  <h2>Eclipse Zenoh 是什麼？<span class="tag">Zenoh 詳解 1/8</span></h2><div class="bar"></div>
+  <div class="cols c64">
+    <div>
+      <p class="big">「<b class="hl">Zero Overhead Network Protocol</b>」—— 統一 <b>資料流動（pub/sub）</b>、<b>資料查詢（query）</b> 與 <b>資料儲存（storage）</b> 的協定，從 MCU 到雲端同一套語意。</p>
+      <ul style="margin-top:14px">
+        <li><b>Key expression</b> 命名一切：<code>otg/fl/delta/edge-04</code>，支援 <code>*</code>、<code>**</code> 萬用字元</li>
+        <li><b>Publisher / Subscriber</b>：一對多、多對一的資料推送</li>
+        <li><b>Queryable / Get</b>：分散式 RPC 與資料查詢（Key Manager 就是 queryable）</li>
+        <li><b>Liveliness token</b>：服務 / 參與者是否在線</li>
+        <li><b>Storage</b>：可附加持久化後端，供晚到者查詢最新模型</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card a" style="margin-bottom:12px"><h3>極低開銷</h3><p>線上格式最小僅數個位元組的標頭；自動批次（batching）與分片（大型 adapter 張量可達預設 1 GiB 訊息上限）。</p></div>
+      <div class="card b" style="margin-bottom:12px"><h3>多語言 / 多平台</h3><p>Rust 核心；C / C++ / Python / Kotlin 等綁定；<b>zenoh-pico</b> 供 MCU 與 RTOS 使用。</p></div>
+      <div class="card y"><h3>開放治理</h3><p>Eclipse Foundation 專案，Apache-2.0 / EPL-2.0 雙授權；本案 Demo 使用 Zenoh 1.9.0（目前只編入 vsock link）。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 ─────────────────────────────── -->
+<section class="slide">
+  <h2>三種節點角色：Peer · Client · Router<span class="tag">Zenoh 詳解 2/8</span></h2><div class="bar"></div>
+  <div class="cols c3">
+    <div class="card b"><h3>Peer（點對點）</h3>
+      <ul><li>預設模式，直接與其他 peer 建立連線</li><li>可透過 multicast / gossip 自動發現彼此</li><li>彼此組成 <b>full mesh</b>；跨子網則經 router 互通（1.x 的 linkstate 路由只在 router 之間）</li><li>適合：同一區域網 / 同一車內的服務、低延遲</li></ul></div>
+    <div class="card y"><h3>Client（客戶端）</h3>
+      <ul><li>只連一個 router（或 peer），由它代為路由</li><li>資源最省；可列多個端點，設定 <code>connect.timeout_ms</code> 後自動重試（預設只試一次）</li><li><b>主動往外連線</b> → 天然穿越 NAT / 防火牆</li><li>適合：車端、MCU、行動網路後方的裝置</li></ul></div>
+    <div class="card a"><h3>Router（路由器）</h3>
+      <ul><li>在 client、peer 與其他 router 之間路由</li><li>Router 之間以 linkstate 組成骨幹網</li><li>可載入外掛：storage、REST；生態另有 MQTT / DDS / ROS 2 橋接（獨立專案）</li><li>適合：hypervisor 內匯流排、區域閘道、雲端</li></ul></div>
+  </div>
+  <p class="quote" style="margin-top:18px">角色由設定 <code>mode: "peer" | "client" | "router"</code> 決定；應用程式碼（put / subscribe / get）完全相同。</p>
+</section>
+
+<!-- 10 ─────────────────────────────── -->
+<section class="slide">
+  <h2>支援的拓撲：從點對點到全球路由網<span class="tag">Zenoh 詳解 3/8</span></h2><div class="bar"></div>
+  <svg viewBox="0 0 1136 300" width="100%">
+    <g font-size="14" fill="#fff" text-anchor="middle">
+      <!-- mesh -->
+      <rect x="5" y="5" width="270" height="290" rx="12" fill="#0e1a30" stroke="#2a4068"/>
+      <text x="140" y="32" fill="#5aa9ff" font-weight="700" font-size="16">① Peer-to-peer mesh</text>
+      <line x1="80" y1="100" x2="200" y2="100" stroke="#5aa9ff"/><line x1="80" y1="100" x2="80" y2="220" stroke="#5aa9ff"/><line x1="80" y1="100" x2="200" y2="220" stroke="#5aa9ff"/><line x1="200" y1="100" x2="200" y2="220" stroke="#5aa9ff"/><line x1="200" y1="100" x2="80" y2="220" stroke="#5aa9ff"/><line x1="80" y1="220" x2="200" y2="220" stroke="#5aa9ff"/>
+      <circle cx="80" cy="100" r="20" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="200" cy="100" r="20" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="80" cy="220" r="20" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="200" cy="220" r="20" fill="#1d3a66" stroke="#5aa9ff"/>
+      <text x="80" y="105">P</text><text x="200" y="105">P</text><text x="80" y="225">P</text><text x="200" y="225">P</text>
+      <text x="140" y="275" fill="#9db0cc" font-size="13">無中心、最低延遲</text>
+      <!-- linkstate -->
+      <rect x="292" y="5" width="270" height="290" rx="12" fill="#0e1a30" stroke="#2a4068"/>
+      <text x="427" y="32" fill="#5aa9ff" font-weight="700" font-size="16">② Peer 子網 + Router 閘道</text>
+      <line x1="340" y1="100" x2="340" y2="220" stroke="#5aa9ff"/><line x1="514" y1="100" x2="514" y2="220" stroke="#5aa9ff"/>
+      <line x1="340" y1="100" x2="427" y2="160" stroke="#3cc8b4"/><line x1="340" y1="220" x2="427" y2="160" stroke="#3cc8b4"/><line x1="514" y1="100" x2="427" y2="160" stroke="#3cc8b4"/><line x1="514" y1="220" x2="427" y2="160" stroke="#3cc8b4"/>
+      <rect x="402" y="138" width="50" height="44" rx="8" fill="#16443f" stroke="#3cc8b4"/><text x="427" y="165">R</text>
+      <circle cx="340" cy="100" r="20" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="340" cy="220" r="20" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="514" cy="100" r="20" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="514" cy="220" r="20" fill="#1d3a66" stroke="#5aa9ff"/>
+      <text x="340" y="105">P</text><text x="340" y="225">P</text><text x="514" y="105">P</text><text x="514" y="225">P</text>
+      <text x="427" y="275" fill="#9db0cc" font-size="13">子網內直連，跨子網經 router</text>
+      <!-- client-router -->
+      <rect x="579" y="5" width="270" height="290" rx="12" fill="#0e1a30" stroke="#2a4068"/>
+      <text x="714" y="32" fill="#f2b545" font-weight="700" font-size="16">③ Client ↔ Router</text>
+      <line x1="714" y1="150" x2="630" y2="90" stroke="#f2b545"/><line x1="714" y1="150" x2="800" y2="90" stroke="#f2b545"/><line x1="714" y1="150" x2="630" y2="220" stroke="#f2b545"/><line x1="714" y1="150" x2="800" y2="220" stroke="#f2b545"/>
+      <rect x="684" y="125" width="60" height="50" rx="8" fill="#16443f" stroke="#3cc8b4"/><text x="714" y="155">R</text>
+      <circle cx="630" cy="90" r="18" fill="#3a3216" stroke="#f2b545"/><circle cx="800" cy="90" r="18" fill="#3a3216" stroke="#f2b545"/><circle cx="630" cy="220" r="18" fill="#3a3216" stroke="#f2b545"/><circle cx="800" cy="220" r="18" fill="#3a3216" stroke="#f2b545"/>
+      <text x="630" y="95">C</text><text x="800" y="95">C</text><text x="630" y="225">C</text><text x="800" y="225">C</text>
+      <text x="714" y="275" fill="#9db0cc" font-size="13">本案 L2：VM 經 vsock 連 host router</text>
+      <!-- router backbone -->
+      <rect x="866" y="5" width="265" height="290" rx="12" fill="#0e1a30" stroke="#2a4068"/>
+      <text x="998" y="32" fill="#3cc8b4" font-weight="700" font-size="16">④ Router 骨幹 + 混合</text>
+      <line x1="930" y1="110" x2="1065" y2="110" stroke="#3cc8b4" stroke-width="2.5"/><line x1="930" y1="110" x2="998" y2="200" stroke="#3cc8b4" stroke-width="2.5"/><line x1="1065" y1="110" x2="998" y2="200" stroke="#3cc8b4" stroke-width="2.5"/>
+      <line x1="930" y1="110" x2="895" y2="60" stroke="#f2b545"/><line x1="1065" y1="110" x2="1105" y2="60" stroke="#f2b545"/><line x1="998" y1="200" x2="950" y2="250" stroke="#5aa9ff"/><line x1="998" y1="200" x2="1045" y2="250" stroke="#5aa9ff"/><line x1="950" y1="250" x2="1045" y2="250" stroke="#5aa9ff"/>
+      <rect x="905" y="90" width="50" height="40" rx="7" fill="#16443f" stroke="#3cc8b4"/><text x="930" y="115">R</text>
+      <rect x="1040" y="90" width="50" height="40" rx="7" fill="#16443f" stroke="#3cc8b4"/><text x="1065" y="115">R</text>
+      <rect x="973" y="180" width="50" height="40" rx="7" fill="#16443f" stroke="#3cc8b4"/><text x="998" y="205">R</text>
+      <circle cx="895" cy="60" r="14" fill="#3a3216" stroke="#f2b545"/><circle cx="1105" cy="60" r="14" fill="#3a3216" stroke="#f2b545"/><circle cx="950" cy="250" r="14" fill="#1d3a66" stroke="#5aa9ff"/><circle cx="1045" cy="250" r="14" fill="#1d3a66" stroke="#5aa9ff"/>
+      <text x="998" y="285" fill="#9db0cc" font-size="13">車 → 區域 → 雲端，peer 群局部直連</text>
+    </g>
+  </svg>
+  <div class="cols c3" style="margin-top:14px;flex:none">
+    <div class="card"><p><b class="hl">發現（scouting）</b>：UDP multicast 自動發現；gossip 經已連線節點轉告其他節點的位址（可設多跳）。</p></div>
+    <div class="card"><p><b class="hl">靜態端點</b>：<code>connect.endpoints</code> 指定 router / peer；設定 <code>timeout_ms</code> 後依指數退避重試（client 預設只試一次）。</p></div>
+    <div class="card"><p><b class="hl">連線策略</b>：<code>autoconnect_strategy</code> 控制 peer 是否互連（如 <code>greater-zid</code> 避免重複連線）。</p></div>
+  </div>
+</section>
+
+<!-- 11 ─────────────────────────────── -->
+<section class="slide">
+  <h2>可用的連線方式（Locator）<span class="tag">Zenoh 詳解 4/8</span></h2><div class="bar"></div>
+  <p class="small" style="margin:-8px 0 10px">以下為 Zenoh 1.9.0 的上游能力；本案 Demo 目前只編入 vsock，TLS / QUIC / SHM 等於跨網路階段啟用。</p>
+  <div class="cols c64">
+    <table>
+      <tr><th>Locator</th><th>說明</th><th>典型用途</th></tr>
+      <tr><td><code>tcp/host:7447</code></td><td>可靠串流；可指定網卡、DSCP、socket buffer</td><td>區域網、資料中心</td></tr>
+      <tr><td><code>udp/host:7447</code></td><td>Unicast 或 <b>multicast</b>；低延遲、可容忍遺失</td><td>感測資料、車內廣播</td></tr>
+      <tr class="z"><td><code>tls/host:7447</code></td><td>TCP + TLS 1.3（rustls），支援 <b>mTLS</b></td><td><b>跨網際網路</b></td></tr>
+      <tr class="z"><td><code>quic/host:7447</code></td><td>UDP 上的 QUIC（內建 TLS 1.3），多工無隊頭阻塞；另有 datagram 模式</td><td>行動網路、高丟包連線</td></tr>
+      <tr><td><code>ws/host:port</code></td><td>WebSocket</td><td>瀏覽器、只開放 HTTP 的網路</td></tr>
+      <tr><td><code>serial/dev</code></td><td>UART / RS-232 序列埠</td><td>MCU、ECU 除錯線</td></tr>
+      <tr><td><code>unixsock-stream</code> · <code>unixpipe</code></td><td>同主機行程間通訊</td><td>同 OS 內服務（L1）</td></tr>
+      <tr class="z"><td><code>vsock/CID:port</code></td><td>VM ↔ host 的 virtio-vsock，<b>不需要虛擬網卡</b></td><td><b>本案 L2 跨 VM（Demo 已用）</b></td></tr>
+    </table>
+    <div>
+      <div class="card a" style="margin-bottom:12px"><h3>共享記憶體（SHM）</h3><p>同一 OS 內的大型 payload 可走 zero-copy 共享記憶體，只傳參考；對 GB 級模型張量特別有利（跨 VM 不適用）。</p></div>
+      <div class="card b" style="margin-bottom:12px"><h3>zenoh-pico（MCU）</h3><p>以 C 實作，支援 TCP、UDP unicast / multicast、Serial，部分平台另有 Bluetooth、raw Ethernet 等。</p></div>
+      <div class="card y"><h3>同時多條</h3><p>一個節點可同時 <code>listen</code> 多種 locator：Demo 的 host router 聽 <code>vsock/4:7447</code>、<code>vsock/5:7447</code>；跨網路階段再加 <code>tls/0.0.0.0:7447</code>。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 ─────────────────────────────── -->
+<section class="slide">
+  <h2>跨網際網路的隱私：TLS 與 mTLS<span class="tag">Zenoh 詳解 5/8</span></h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <ul>
+        <li><b>TLS</b>：client 驗證 router 憑證（<code>verify_name_on_connect</code> 檢查主機名），連線全程加密</li>
+        <li><b class="hl">mTLS</b>（<code>enable_mtls: true</code>）：router <b>也要求</b> client 出示由指定 CA 簽發的憑證 —— 沒有憑證的節點連 TCP 握手之後都進不來</li>
+        <li>憑證的 <b>Common Name</b> 可直接作為 ACL 的主體（下一頁）</li>
+        <li><b>憑證到期即斷線</b>：<code>close_link_on_expiration</code></li>
+        <li>QUIC 傳輸同樣採 TLS 1.3，可套用相同的憑證設定</li>
+        <li>另有帳號密碼驗證（<code>usrpwd</code>），可與 TLS 疊加</li>
+        <li><b>NAT 友善</b>：車端以 client 模式主動往外連雲端 router，無需在車上開放埠</li>
+      </ul>
+      <p class="small" style="margin-top:10px">右側為跨網路部署的設定範例（Zenoh 上游功能）；Demo 為同機 vsock，尚未啟用 TLS。</p>
+
+    </div>
+    <div>
+<pre style="font-size:13px;line-height:1.38"><span class="c">// 雲端 router：只接受本 CA 簽發的車輛</span>
+{
+  <span class="k">mode</span>: <span class="s">"router"</span>,
+  <span class="k">listen</span>: { <span class="k">endpoints</span>: [<span class="s">"tls/0.0.0.0:7447"</span>] },
+  <span class="k">transport</span>: { <span class="k">link</span>: { <span class="k">tls</span>: {
+    <span class="k">root_ca_certificate</span>: <span class="s">"fleet-ca.pem"</span>,
+    <span class="k">listen_private_key</span>:  <span class="s">"router-key.pem"</span>,
+    <span class="k">listen_certificate</span>:  <span class="s">"router-cert.pem"</span>,
+    <span class="k">enable_mtls</span>: <span class="k">true</span>,
+    <span class="k">close_link_on_expiration</span>: <span class="k">true</span>,
+  } } }
+}
+
+<span class="c">// 車端 client：主動往外連（穿越 NAT）</span>
+{
+  <span class="k">mode</span>: <span class="s">"client"</span>,
+  <span class="k">connect</span>: { <span class="k">endpoints</span>:
+    [<span class="s">"tls/fl.example.com:7447"</span>] },
+  <span class="k">transport</span>: { <span class="k">link</span>: { <span class="k">tls</span>: {
+    <span class="k">root_ca_certificate</span>: <span class="s">"fleet-ca.pem"</span>,
+    <span class="k">connect_private_key</span>: <span class="s">"vin-1234-key.pem"</span>,
+    <span class="k">connect_certificate</span>: <span class="s">"vin-1234-cert.pem"</span>,
+    <span class="k">enable_mtls</span>: <span class="k">true</span>,
+  } } }
+}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 13 ─────────────────────────────── -->
+<section class="slide">
+  <h2>ACL 存取控制機制<span class="tag">Zenoh 詳解 6/8</span></h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <p><b>三段式模型</b>：<span class="pill a">rules</span> 做什麼 + <span class="pill y">subjects</span> 誰 → <span class="pill">policies</span> 把兩者綁定</p>
+      <ul class="tl" style="margin-top:10px">
+        <li><b>預設拒絕</b>：<code>default_permission: "deny"</code>，未明確允許即禁止</li>
+        <li><b>主體</b>可用：mTLS 憑證 CN、使用者名稱、網路介面、link 協定（如只允許 <code>vsock</code>）；同一主體內各屬性為 AND</li>
+        <li><b>訊息類型</b>逐一控制：put / delete / declare_subscriber / query / reply / declare_queryable，以及 liveliness_token / liveliness_query / declare_liveliness_subscriber</li>
+        <li><b>方向</b>：ingress（進入節點）與 egress（離開節點）分開管</li>
+        <li><b>範圍</b>：以 key expression（含萬用字元）界定</li>
+        <li>在 router 上執行 → 一處設定，管住整個網段</li>
+        <li>「只能寫自己的 key」= 每台車一個主體、一條規則（無 CN 樣板）</li>
+      </ul>
+      <p class="small" style="margin-top:10px">注意：ZID 自行宣告、未經驗證，量產 ACL 應以憑證 CN 為主體。</p>
+    </div>
+    <div>
+<pre style="font-size:13px"><span class="c">// 範例：車 vin-1234 只能上傳到自己的 key、訂閱全域模型、呼叫 KM</span>
+<span class="k">access_control</span>: { <span class="k">enabled</span>: true, <span class="k">default_permission</span>: <span class="s">"deny"</span>,
+  <span class="k">rules</span>: [
+    { <span class="k">id</span>: <span class="s">"up-1234"</span>, <span class="k">permission</span>: <span class="s">"allow"</span>, <span class="k">flows</span>: [<span class="s">"ingress"</span>],
+      <span class="k">messages</span>: [<span class="s">"put"</span>], <span class="k">key_exprs</span>: [<span class="s">"otg/fl/delta/vin-1234"</span>] },
+    { <span class="k">id</span>: <span class="s">"global-sub"</span>, <span class="k">permission</span>: <span class="s">"allow"</span>, <span class="k">flows</span>: [<span class="s">"ingress"</span>],
+      <span class="k">messages</span>: [<span class="s">"declare_subscriber"</span>], <span class="k">key_exprs</span>: [<span class="s">"otg/fl/global"</span>] },
+    { <span class="k">id</span>: <span class="s">"global-recv"</span>, <span class="k">permission</span>: <span class="s">"allow"</span>, <span class="k">flows</span>: [<span class="s">"egress"</span>],
+      <span class="k">messages</span>: [<span class="s">"put"</span>], <span class="k">key_exprs</span>: [<span class="s">"otg/fl/global"</span>] },
+    { <span class="k">id</span>: <span class="s">"km-call"</span>, <span class="k">permission</span>: <span class="s">"allow"</span>, <span class="k">flows</span>: [<span class="s">"ingress"</span>,<span class="s">"egress"</span>],
+      <span class="k">messages</span>: [<span class="s">"query"</span>,<span class="s">"reply"</span>], <span class="k">key_exprs</span>: [<span class="s">"otg/key-manager/v1"</span>] } ],
+  <span class="k">subjects</span>: [
+    { <span class="k">id</span>: <span class="s">"car-1234"</span>, <span class="k">cert_common_names</span>: [<span class="s">"vin-1234"</span>] },
+    { <span class="k">id</span>: <span class="s">"fleet"</span>, <span class="k">cert_common_names</span>: [<span class="s">"vin-1234"</span>,<span class="s">"vin-5678"</span>] } ],
+  <span class="k">policies</span>: [
+    { <span class="k">rules</span>: [<span class="s">"up-1234"</span>], <span class="k">subjects</span>: [<span class="s">"car-1234"</span>] },
+    { <span class="k">rules</span>: [<span class="s">"global-sub"</span>,<span class="s">"global-recv"</span>,<span class="s">"km-call"</span>], <span class="k">subjects</span>: [<span class="s">"fleet"</span>] } ]
+}
+<span class="c">// vin-5678 另有自己的 delta 規則；Aggregator 另立規則</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 14 ─────────────────────────────── -->
+<section class="slide">
+  <h2>為什麼 Zenoh 這麼有彈性？<span class="tag">Zenoh 詳解 7/8</span></h2><div class="bar"></div>
+  <div class="cols c3">
+    <div class="card a"><h3>① 位置透明</h3><p>應用只認 key expression，不認 IP / 主機。同一個服務搬到另一個 VM、另一台車或雲端，消費者程式不改。</p></div>
+    <div class="card a"><h3>② 傳輸與 API 解耦</h3><p>vsock、TCP、TLS、QUIC、serial、SHM……同一組 put / sub / get；換傳輸只改設定檔。</p></div>
+    <div class="card a"><h3>③ 拓撲由設定決定</h3><p>peer / client / router 混搭；從單機到跨洲骨幹，增加節點不需改寫應用。</p></div>
+    <div class="card b"><h3>④ 三種通訊語意合一</h3><p>pub/sub（串流）、query（RPC / 查詢）、storage（狀態）在同一命名空間，不必再引入 MQTT + gRPC + DB 三套系統。</p></div>
+    <div class="card b"><h3>⑤ 可插拔的攔截器</h3><p>ACL、降頻（downsampling）、訊息大小過濾（low-pass）、QoS 覆寫 —— 都在 router 設定，不入侵應用；session 另可加 namespace 前綴。</p></div>
+    <div class="card b"><h3>⑥ 生態橋接</h3><p>內建 storage / REST 外掛；生態另有 MQTT、DDS、ROS 2 橋接（獨立專案）。既有系統可漸進接入，也能接 MCU（zenoh-pico）。</p></div>
+  </div>
+  <p class="quote" style="margin-top:16px">結果：SOA 的「服務在哪裡、怎麼連、誰能用」全部變成部署時的設定，而不是寫死在程式碼裡的決定。</p>
+</section>
+
+<!-- 15 ─────────────────────────────── -->
+<section class="slide">
+  <h2>為什麼 Zenoh 非常適合聯邦學習？<span class="tag">Zenoh 詳解 8/8</span></h2><div class="bar"></div>
+  <table>
+    <tr><th>聯邦學習的需求</th><th>Zenoh 的對應能力</th></tr>
+    <tr><td>全域模型一對多下發</td><td>發送端只 <code>put otg/fl/global</code> 一次，由 router 依訂閱扇出；UDP multicast 網段可直接群播</td></tr>
+    <tr><td>增量多對一回收</td><td><code>subscribe otg/fl/delta/*</code> 一個訂閱收齊所有參與者；key 中的車輛名稱即是路由與 ACL 依據（round id 在加密幀內）</td></tr>
+    <tr><td>參與者時有時無（車輛熄火、隧道）</td><td>Client 設定重試後自動重連；<b>liveliness token</b> 即時知道誰在線，用以選擇本輪參與者</td></tr>
+    <tr><td>晚到者 / 斷線恢復</td><td>Storage + query：上線後 <code>get otg/fl/global</code> 取得最新模型，不必等下一輪推送</td></tr>
+    <tr><td>階層式 FL（車內 → 區域 → 雲端）</td><td>Router 階層天然對應「區域聚合器 → 全域聚合器」，同一套 key 空間</td></tr>
+    <tr><td>大型張量（LoRA adapter、VLM 權重）</td><td>自動分片 / 重組、批次、壓縮、QoS 優先權；控制訊息優先於大量資料</td></tr>
+    <tr><td>異質裝置（MCU、ECU、座艙、雲）</td><td>zenoh-pico 到 Rust router 同一協定；serial、CAN 閘道後的 ECU 也能參與</td></tr>
+    <tr><td>跨 VM（L2）且無虛擬網卡</td><td>原生 <code>vsock</code> link；同一份程式改設定即可從 VM 內部署到跨網路</td></tr>
+    <tr><td>安全接入與最小權限</td><td>mTLS 擋陌生節點；ACL 依憑證 CN 限定每台車只能寫自己的 key（每車一條規則）</td></tr>
+  </table>
+</section>
+
+<!-- 16 ─────────────────────────────── -->
+<section class="slide">
+  <h2>階層式聯邦學習部署：同一套 key，三層 router</h2><div class="bar"></div>
+  <svg viewBox="0 0 1136 420" width="100%">
+    <defs><marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3cc8b4"/></marker></defs>
+    <g text-anchor="middle" font-size="14" fill="#fff">
+      <rect x="418" y="10" width="300" height="80" rx="12" fill="#16443f" stroke="#3cc8b4" stroke-width="2"/>
+      <text x="568" y="42" font-size="17" font-weight="800" fill="#3cc8b4">雲端：全域 Aggregator + Router</text>
+      <text x="568" y="68" fill="#cff">tls/quic · mTLS · ACL（依憑證 CN）</text>
+      <rect x="130" y="150" width="280" height="76" rx="12" fill="#13284a" stroke="#5aa9ff" stroke-width="2"/>
+      <text x="270" y="182" font-size="16" font-weight="700" fill="#5aa9ff">區域 Router（如城市 / 車廠）</text>
+      <text x="270" y="206" fill="#cfe3ff">可選：區域聚合（減少上行量）</text>
+      <rect x="726" y="150" width="280" height="76" rx="12" fill="#13284a" stroke="#5aa9ff" stroke-width="2"/>
+      <text x="866" y="182" font-size="16" font-weight="700" fill="#5aa9ff">區域 Router</text>
+      <text x="866" y="206" fill="#cfe3ff">storage：快取最新全域模型</text>
+      <g>
+        <rect x="20" y="290" width="250" height="120" rx="12" fill="#0e1a30" stroke="#f2b545"/>
+        <text x="145" y="315" font-weight="700" fill="#f2b545">車輛 A（hypervisor）</text>
+        <rect x="35" y="330" width="100" height="36" rx="6" fill="#1d3a66"/><text x="85" y="353">Edge VM</text>
+        <rect x="155" y="330" width="100" height="36" rx="6" fill="#16443f"/><text x="205" y="353">Router</text>
+        <text x="145" y="395" fill="#9db0cc" font-size="12">VM↔host：vsock · 對外：client</text>
+      </g>
+      <g>
+        <rect x="290" y="290" width="250" height="120" rx="12" fill="#0e1a30" stroke="#f2b545"/>
+        <text x="415" y="315" font-weight="700" fill="#f2b545">車輛 B</text>
+        <rect x="305" y="330" width="100" height="36" rx="6" fill="#1d3a66"/><text x="355" y="353">Edge VM</text>
+        <rect x="425" y="330" width="100" height="36" rx="6" fill="#16443f"/><text x="475" y="353">Router</text>
+        <text x="415" y="395" fill="#9db0cc" font-size="12">4G/5G 後方，NAT</text>
+      </g>
+      <g>
+        <rect x="600" y="290" width="250" height="120" rx="12" fill="#0e1a30" stroke="#f2b545"/>
+        <text x="725" y="315" font-weight="700" fill="#f2b545">車輛 C</text>
+        <rect x="615" y="330" width="100" height="36" rx="6" fill="#1d3a66"/><text x="665" y="353">Edge VM</text>
+        <rect x="735" y="330" width="100" height="36" rx="6" fill="#16443f"/><text x="785" y="353">Router</text>
+      </g>
+      <g>
+        <rect x="870" y="290" width="250" height="120" rx="12" fill="#0e1a30" stroke="#f2b545"/>
+        <text x="995" y="315" font-weight="700" fill="#f2b545">車輛 D（MCU 感測）</text>
+        <rect x="885" y="330" width="100" height="36" rx="6" fill="#3a3216"/><text x="935" y="353">zenoh-pico</text>
+        <rect x="1005" y="330" width="100" height="36" rx="6" fill="#16443f"/><text x="1055" y="353">Router</text>
+      </g>
+      <line x1="205" y1="290" x2="250" y2="228" stroke="#3cc8b4" stroke-width="2" marker-end="url(#a2)"/>
+      <line x1="475" y1="290" x2="300" y2="228" stroke="#3cc8b4" stroke-width="2" marker-end="url(#a2)"/>
+      <line x1="785" y1="290" x2="840" y2="228" stroke="#3cc8b4" stroke-width="2" marker-end="url(#a2)"/>
+      <line x1="1055" y1="290" x2="890" y2="228" stroke="#3cc8b4" stroke-width="2" marker-end="url(#a2)"/>
+      <line x1="270" y1="150" x2="480" y2="92" stroke="#3cc8b4" stroke-width="2.5" marker-end="url(#a2)"/>
+      <line x1="866" y1="150" x2="656" y2="92" stroke="#3cc8b4" stroke-width="2.5" marker-end="url(#a2)"/>
+    </g>
+  </svg>
+  <p class="small">每一跳都是 mTLS；但每台 router 都會在記憶體中看到它轉送的 payload —— 這正是下一節「為什麼還需要 round key」的起點。</p>
+</section>
+
+<!-- 17 ─────────────────────────────── -->
+<section class="slide">
+  <h2>與聯邦學習其他通訊方式比較</h2><div class="bar"></div>
+  <table style="font-size:13.5px" class="tight">
+    <tr><th style="width:12%">面向</th><th>gRPC<br><span class="small">Flower、NVFlare 等</span></th><th>MQTT<br><span class="small">IoT 常見</span></th><th>DDS / SOME/IP<br><span class="small">ROS 2、車用</span></th><th>HTTP / WebSocket</th><th class="hl">Eclipse Zenoh</th></tr>
+    <tr><td>通訊模型</td><td>RPC + 雙向串流</td><td>Pub/Sub（必經 broker）</td><td>Pub/Sub（data-centric）/ 服務導向</td><td>Request/Response；WS 雙向</td><td class="ok">Pub/Sub + Query + Storage</td></tr>
+    <tr><td>拓撲</td><td>點對點 client–server</td><td>星狀（broker 為中心）</td><td>P2P，預設 multicast 發現（可改 unicast / discovery server）</td><td>client–server</td><td class="ok">P2P / client / router 任意混合</td></tr>
+    <tr><td>一對多下發模型</td><td class="no">N 條單播串流</td><td class="ok">broker 扇出</td><td class="ok">multicast 或逐 reader 單播</td><td class="no">N 次請求</td><td class="ok">router 扇出 / multicast / SHM</td></tr>
+    <tr><td>跨網際網路 / NAT</td><td class="ok">好（HTTP/2，server 需可達）</td><td class="ok">好（client 外連）</td><td class="mid">預設設定弱；需 routing service / discovery server</td><td class="ok">最好（防火牆友善）</td><td class="ok">好（client 外連 router；TLS/QUIC/WS）</td></tr>
+    <tr><td>車內 / 跨 VM</td><td class="mid">可，偏重</td><td class="mid">需在車內也跑 broker</td><td class="ok">車內強項</td><td class="no">開銷大</td><td class="ok">vsock、SHM、serial 原生</td></tr>
+    <tr><td>MCU 支援</td><td class="no">困難</td><td class="ok">好</td><td class="mid">需 micro 版本 / 閘道</td><td class="mid">有限</td><td class="ok">zenoh-pico</td></tr>
+    <tr><td>傳輸安全</td><td class="ok">TLS / mTLS</td><td class="ok">TLS / mTLS</td><td class="ok">DDS-Security（含 payload 加密）；SOME/IP 需外加</td><td class="ok">TLS / mTLS</td><td class="ok">TLS / QUIC / mTLS + usrpwd</td></tr>
+    <tr><td>存取控制</td><td class="mid">應用自行實作攔截器</td><td class="ok">broker topic ACL</td><td class="ok">DDS-Security 權限文件</td><td class="mid">應用自行實作</td><td class="ok">router ACL（CN / 介面 / 訊息 / 方向 / key）</td></tr>
+    <tr><td>成熟度 / 工具</td><td class="ok">非常成熟，FL 框架預設</td><td class="ok">非常成熟</td><td class="ok">成熟，設定複雜</td><td class="ok">最普及</td><td class="mid">較新（1.x），生態快速成長</td></tr>
+  </table>
+</section>
+
+<!-- 18 ─────────────────────────────── -->
+<section class="slide">
+  <h2>比較小結：何時選誰</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div class="card a"><h3>Zenoh 的優勢（本案關鍵）</h3>
+      <ul><li><b>一套協定貫穿 L1 / L2 / L3 與雲端</b>：車內 vsock、SHM 到跨網路 TLS/QUIC 不換技術棧</li><li>pub/sub + query + storage 合一，正好對應 FL 的「下發 / 回收 / 晚到者補發」</li><li>router 階層 = 階層式 FL，不必自建中繼</li><li>最小權限的 ACL 與 mTLS 都在 router 設定</li><li>MCU 到雲端同一語意，異質車隊可同時參與</li></ul></div>
+    <div class="card y"><h3>需要正視的限制</h3>
+      <ul><li>生態與工具鏈比 gRPC / MQTT 年輕；現有 FL 框架多半預設 gRPC（可經轉接層整合）</li><li><b>mTLS 是逐跳（hop-by-hop）</b>：router 解密後再加密，<b>不提供端到端 payload 機密性</b></li><li>ACL 管的是「誰能對哪個 key 做什麼」，管不了被入侵的合法節點</li><li>ZID 未經驗證，不可作為量產 ACL 主體</li></ul>
+      <p class="small" style="margin-top:8px">→ 後兩項由應用層的 <b>round key 端到端加密</b>補足。</p></div>
+  </div>
+  <p class="quote" style="margin-top:16px">結論：gRPC 適合「server 可達、client 主動連入」的經典 FL；MQTT 適合輕量遙測；DDS（含 DDS-Security）適合車內即時控制。當 FL 要同時跨 VM、跨車內網與網際網路、又要涵蓋 MCU 時，Zenoh 是少數能以單一協定全程覆蓋的選擇。</p>
+</section>
+
+<!-- 19 ─────────────────────────────── -->
+<section class="slide">
+  <h2 style="font-size:30px">已有 mTLS，為何 Edge ↔ Aggregator 還要 round key 加密？</h2><div class="bar"></div>
+  <svg viewBox="0 0 1136 250" width="100%">
+    <defs><marker id="a3" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9db0cc"/></marker></defs>
+    <g text-anchor="middle" font-size="14" fill="#fff">
+      <rect x="10" y="70" width="160" height="80" rx="10" fill="#1d3a66" stroke="#5aa9ff"/><text x="90" y="105" font-weight="700">Edge VM</text><text x="90" y="128" fill="#cfe3ff" font-size="12">明文：adapter Δ</text>
+      <rect x="270" y="70" width="170" height="80" rx="10" fill="#16443f" stroke="#3cc8b4"/><text x="355" y="102" font-weight="700">車上 Router</text><text x="355" y="126" fill="#ef6f6c" font-size="13">記憶體中可見</text>
+      <rect x="540" y="70" width="170" height="80" rx="10" fill="#16443f" stroke="#3cc8b4"/><text x="625" y="102" font-weight="700">區域 Router</text><text x="625" y="126" fill="#ef6f6c" font-size="13">記憶體中可見</text>
+      <rect x="810" y="70" width="140" height="80" rx="10" fill="#16443f" stroke="#3cc8b4"/><text x="880" y="102" font-weight="700">雲端 Router</text><text x="880" y="126" fill="#ef6f6c" font-size="13">可見 / 可存檔</text>
+      <rect x="990" y="70" width="140" height="80" rx="10" fill="#3a3216" stroke="#f2b545"/><text x="1060" y="105" font-weight="700">Aggregator</text>
+      <line x1="170" y1="110" x2="268" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#a3)"/><text x="219" y="98" fill="#f2b545" font-size="12">vsock（無 TLS）</text>
+      <line x1="440" y1="110" x2="538" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#a3)"/><text x="489" y="98" fill="#3cc8b4" font-size="12">mTLS ①</text>
+      <line x1="710" y1="110" x2="808" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#a3)"/><text x="759" y="98" fill="#3cc8b4" font-size="12">mTLS ②</text>
+      <line x1="950" y1="110" x2="988" y2="110" stroke="#9db0cc" stroke-width="2" marker-end="url(#a3)"/><text x="969" y="98" fill="#3cc8b4" font-size="12">③</text>
+      <rect x="10" y="185" width="1120" height="40" rx="8" fill="rgba(60,200,180,.12)" stroke="#3cc8b4" stroke-dasharray="6 4"/>
+      <text x="570" y="211" fill="#9ff3e6" font-size="15" font-weight="700">Round key（AES-256-GCM, DEK_R）：只有本輪成員（Edge 與 Aggregator）解得開 —— 端到端，與經過幾跳、誰營運 router 無關</text>
+      <text x="570" y="40" fill="#ef6f6c" font-size="15" font-weight="700">mTLS 在每一跳終止：每台 router 解密 → 處理 / 路由 → 再加密</text>
+    </g>
+  </svg>
+  <div class="cols c3" style="margin-top:8px;flex:none">
+    <div class="card r"><p><b>mTLS 保護的是「連線」</b>，不是「訊息」。每跳終止，router 必須看見 key 與 payload 才能路由 / 套 ACL / 存 storage。</p></div>
+    <div class="card r"><p><b>ACL 保護的是「動作」</b>：誰能對哪個 key put / sub。任何被允許訂閱 <code>otg/fl/**</code> 的監控、紀錄、storage、橋接都拿得到內容。</p></div>
+    <div class="card a"><p><b>Round key 保護的是「資料本身」</b>：誰能讀，由 Key Manager（目標：TEE）依 VM 身分與政策決定。</p></div>
+  </div>
+</section>
+
+<!-- 20 ─────────────────────────────── -->
+<section class="slide">
+  <h2>Round key 補上的七個缺口</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <div class="step"><div class="n">1</div><p><b>中繼不可信</b>：router 可能由電信商、雲端業者或第三方營運；被入侵或惡意的 router 仍持有合法憑證，mTLS 不會擋它。</p></div>
+      <div class="step"><div class="n">2</div><p><b>VM 間沒有 TLS</b>：L2 的 vsock 連線在 host 內，不走 TLS；hypervisor 中的 router 是轉送者，應只看到密文（最小權限）。</p></div>
+      <div class="step"><div class="n">3</div><p><b>扇出與萬用字元</b>：pub/sub 會把資料送給所有符合的訂閱者；設定一次寫錯 <code>**</code>，ACL 就可能放行。加密讓「送錯給非成員」也不等於「洩漏」。</p></div>
+      <div class="step"><div class="n">4</div><p><b>落地資料</b>：storage、錄製、除錯 log、橋接到其他系統時，payload 以密文落地，不會變成明文資料湖。</p></div>
+    </div>
+    <div>
+      <div class="step"><div class="n">5</div><p><b>身分粒度</b>：mTLS 憑證認的是「節點 / 連線」；round key 認的是「被 Key Manager 納入第 R 輪的 VM」，未來可再以 TEE 證明（attestation）綁定。</p></div>
+      <div class="step"><div class="n">6</div><p><b>輪次綁定與抹除</b>：round id 放入 AES-GCM 的 AAD，舊輪的增量無法重放到新輪；<code>close_round</code> 後 <code>DEK_R</code> 歸零，事後擷取的密文再也無法向 KM 換到金鑰。</p></div>
+      <div class="step"><div class="n">7</div><p><b>職責分離</b>：網路 PKI 由維運管理，資料金鑰由 Key Manager 管理；網路 PKI 單獨失守，不足以讀到模型更新（縱深防禦）。</p></div>
+      <div class="card a" style="margin-top:10px"><p><b>代價很小</b>：KM 只在控制路徑（每輪一次取鑰），大量資料在 VM 內本地以 AES-GCM 加解密。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 21 ─────────────────────────────── -->
+<section class="slide">
+  <h2>三層防護各司其職：互補，不是互相取代</h2><div class="bar"></div>
+  <table>
+    <tr><th>威脅</th><th>mTLS（傳輸層）</th><th>ACL（router 政策）</th><th>Round key（應用層 E2E）</th></tr>
+    <tr><td>陌生節點接入網路</td><td class="yes">✔ 擋下</td><td class="yes">✔（依 CN）</td><td>—</td></tr>
+    <tr><td>網路上被動竊聽</td><td class="yes">✔ 逐跳加密</td><td>—</td><td class="yes">✔</td></tr>
+    <tr><td>合法車輛寫別人的 key / 訂閱不該訂的 key</td><td class="no">✘</td><td class="yes">✔</td><td class="mid">△ 非成員讀不懂；同輪成員間不隔離</td></tr>
+    <tr><td>被入侵 / 不可信的 router（中繼）</td><td class="no">✘ 每跳解密</td><td class="no">✘ router 就是執行者</td><td class="yes">✔ 只看到密文</td></tr>
+    <tr><td>同主機的 VM 間（vsock，無 TLS）</td><td class="no">✘ 不適用</td><td class="mid">△ 可限 link 協定</td><td class="yes">✔</td></tr>
+    <tr><td>ACL 設定錯誤、萬用字元過寬</td><td class="no">✘</td><td class="no">✘</td><td class="yes">✔</td></tr>
+    <tr><td>Storage / log / 橋接造成的落地外洩</td><td class="no">✘</td><td class="no">✘</td><td class="yes">✔</td></tr>
+    <tr><td>擷取流量日後重放或解密</td><td class="mid">△ 只防連線層重放</td><td class="no">✘</td><td class="mid">△ 跨輪重放被擋（AAD）+ 關輪抹除；同輪內重放待補</td></tr>
+  </table>
+  <p class="small" style="margin-top:12px">Key Manager 本身的協定也不信任傳輸：請求以 VM 身分金鑰 ECDSA 簽章並帶一次性 30 秒挑戰（HMAC；簽發不留狀態）；回應由 KM 簽章並綁定請求摘要；<code>DEK_R</code> 以請求者的臨時金鑰 ECIES 包裝，身分金鑰日後外洩也不影響已完成的輪次（前向保密）。</p>
+</section>
+
+<!-- 22 ─────────────────────────────── -->
+<section class="slide">
+  <h2>Round key 協定：控制路徑與資料路徑分離</h2><div class="bar"></div>
+  <div class="cols c2">
+<pre><span class="c">── 控制路徑：每輪一次（經 Key Manager）──</span>
+Aggregator → KM : open_round(purpose)       <span class="c">簽章+挑戰</span>
+KM → Aggregator : R (隨機 128-bit, 非機密)  <span class="c">KM 簽章</span>
+Edge       → KM : provision_key(R, eph_pub) <span class="c">簽章+挑戰</span>
+KM → Edge       : ECIES(eph_pub, DEK_R)     <span class="c">KM 簽章</span>
+Aggregator → KM : provision_key(R, eph_pub)
+KM → Aggregator : ECIES(eph_pub, DEK_R)
+
+<span class="c">── 資料路徑：每個 payload（KM 不參與）──</span>
+Agg   : g = Seal(DEK_R, global adapter)
+Agg   → zenoh : put otg/fl/global      {R, nonce, g}
+Edge  : 解密 → 本地 LoRA 微調 → 新 adapter a
+Edge  : c = AES-256-GCM(DEK_R, nonce, a,
+                        AAD = ctx‖kind‖R‖sender)
+Edge  → zenoh : put otg/fl/delta/edge  {R, nonce, c}
+Agg   : a = Open(DEK_R, …)  →  FedAvg
+
+<span class="c">── 收尾 ──</span>
+Aggregator → KM : close_round(R)   <span class="c">只有開輪者可關</span>
+KM              : zeroize(DEK_R)   <span class="c">逾 15 分鐘自動過期</span></pre>
+    <div>
+      <div class="card a" style="margin-bottom:12px"><h3>為何選共享 round key（Pattern B）</h3><p>資料傳輸吞吐是關鍵指標：adapter 張量可能很大。KM 只負責發鑰，不在大量資料的路徑上。</p></div>
+      <div class="card b" style="margin-bottom:12px"><h3>可選變化</h3><ul><li><b>Envelope</b>：每份資料一把新 DEK，以 KM 的 KEK 包裝隨資料傳送</li><li><b>KM 端加解密（Pattern A）</b>：小資料、呼叫者不得持有金鑰時使用</li></ul></div>
+      <div class="card y"><h3>已知邊界與下一步</h3><ul><li>同輪成員共用金鑰：AAD 中的 sender 是成員間的標籤，<b>不能區分成員彼此</b> → 規劃每幀簽章</li><li>同一輪內的重放尚未阻擋（無序號）</li><li>參與者名單（admission policy）、硬體 RoT、TEE 皆有擴充點</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 23 ─────────────────────────────── -->
+<section class="slide">
+  <h2>驗證：在 router 上「偷看」，只看得到密文</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <p>端到端測試在 QEMU arm64 上的 Zircon hypervisor 啟動兩個 guest VM：</p>
+      <ul>
+        <li><b>fl-edge</b>（vsock CID 4）與 <b>fl-aggregator</b>（CID 5），各帶自己的身分金鑰</li>
+        <li>Host 端 Zenoh router 監聽 <code>vsock/4:7447</code>、<code>vsock/5:7447</code>，並連到 Key Manager</li>
+        <li>連跑 3 輪訓練，每輪各自開輪 / 關輪；兩個版本：驗證管線用的小型 LoRA <code>lora8</code>，以及 llama.cpp 微調 stories260K（見下一頁）</li>
+      </ul>
+      <div class="card r" style="margin-top:14px"><h3>刻意放一個「間諜」</h3>
+        <ul><li>Router 自己訂閱 <code>otg/fl/**</code>，檢查所有經過的 payload <b>不含明文 canary</b></li><li>每 500 ms 對 <code>otg/fl/delta/intruder</code>、<code>otg/fl/global</code> 等注入垃圾幀：接收端必須略過並繼續完成本輪</li></ul></div>
+    </div>
+    <div>
+      <div class="card a" style="margin-bottom:12px"><h3>結果</h3>
+        <ul><li>Router 全程只看到 <code>{R, nonce, ciphertext}</code></li><li>注入的垃圾幀被略過（格式或 round id 不符）；竄改真實幀由 AES-GCM 驗證擋下（設計保證，尚無專門測試）</li><li>修正連線重試與 console 時序後，單輪版連續 80 次以上通過；目前 3 輪 LoRA 版連續 30 次通過；llama.cpp 版連續 5 次通過，數字逐位相同</li></ul></div>
+      <div class="card b"><h3>這說明了什麼</h3><p>即使轉送者是平台自己的 router —— 也就是「合法、持有連線」的節點 —— 匯流排上仍然讀不到模型更新。這正是 mTLS 與 ACL 單獨做不到的事。（host 上的 Key Manager 與身分金鑰仍屬信任基礎，目標移入 TEE。）</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- LLAMA-DEMO ─────────────────────────────── -->
+<section class="slide">
+  <h2>Demo 更新：llama.cpp 進入加密 FL 迴圈 <span class="tag">開發分支已實作並測試，待整合</span></h2><div class="bar"></div>
+  <div class="cols c64">
+    <div>
+      <div class="viz" id="lossviz" style="position:relative">
+        <div style="display:flex;gap:18px;align-items:center;font-size:14px;color:#cfe3ff;margin:0 0 4px 6px">
+          <span style="font-weight:700;color:#e6edf7">Edge 上全域模型的 loss（越低越好）</span>
+          <span><svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#338ced" stroke-width="2"/><circle cx="11" cy="5" r="4" fill="#338ced" stroke="#12203a" stroke-width="2"/></svg> 本地文本（訓練資料）</span>
+          <span><svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#e76624" stroke-width="2"/><circle cx="11" cy="5" r="4" fill="#e76624" stroke="#12203a" stroke-width="2"/></svg> 沒看過的故事（held-out）</span>
+        </div>
+        <svg viewBox="0 0 640 300" width="100%" role="img" aria-label="兩條折線：本地文本的 loss 從 1.72 降到 0.98；沒看過的故事從 1.55 到 1.58，大致持平">
+          <rect x="0" y="0" width="640" height="300" rx="12" fill="#12203a"/>
+          <g stroke="#24365a" stroke-width="1">
+            <line x1="70" y1="40" x2="560" y2="40"/><line x1="70" y1="84" x2="560" y2="84"/><line x1="70" y1="128" x2="560" y2="128"/><line x1="70" y1="172" x2="560" y2="172"/><line x1="70" y1="216" x2="560" y2="216"/><line x1="70" y1="260" x2="560" y2="260"/>
+          </g>
+          <g fill="#9db0cc" font-size="13" text-anchor="end">
+            <text x="60" y="44">1.8</text><text x="60" y="88">1.6</text><text x="60" y="132">1.4</text><text x="60" y="176">1.2</text><text x="60" y="220">1.0</text><text x="60" y="264">0.8</text>
+          </g>
+          <g fill="#9db0cc" font-size="13" text-anchor="middle">
+            <text x="110" y="284">第 1 輪前</text><text x="250" y="284">第 2 輪前</text><text x="390" y="284">第 3 輪前</text><text x="530" y="284">最終模型</text>
+          </g>
+          <polyline fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" points="110,57.9 250,137.9 390,189.7 530,220.4"/>
+          <polyline fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" points="110,94.9 250,99.5 390,93.9 530,89.2"/>
+          <g stroke="#12203a" stroke-width="2">
+            <circle cx="110" cy="57.9" r="5" fill="#338ced"/><circle cx="250" cy="137.9" r="5" fill="#338ced"/><circle cx="390" cy="189.7" r="5" fill="#338ced"/><circle cx="530" cy="220.4" r="5" fill="#338ced"/>
+            <circle cx="110" cy="94.9" r="5" fill="#e76624"/><circle cx="250" cy="99.5" r="5" fill="#e76624"/><circle cx="390" cy="93.9" r="5" fill="#e76624"/><circle cx="530" cy="89.2" r="5" fill="#e76624"/>
+          </g>
+          <g fill="#e6edf7" font-size="13">
+            <text x="118" y="50">1.72</text><text x="538" y="238">0.98</text>
+            <text x="538" y="82">1.58</text>
+          </g>
+          <g fill="transparent" class="hit">
+            <circle cx="110" cy="57.9" r="14" data-tip="第 1 輪前 · 本地文本 loss 1.719"/><circle cx="250" cy="137.9" r="14" data-tip="第 2 輪前 · 本地文本 loss 1.355"/><circle cx="390" cy="189.7" r="14" data-tip="第 3 輪前 · 本地文本 loss 1.120"/><circle cx="530" cy="220.4" r="14" data-tip="最終模型 · 本地文本 loss 0.980"/>
+            <circle cx="110" cy="94.9" r="14" data-tip="第 1 輪前 · 沒看過的故事 loss 1.550"/><circle cx="250" cy="99.5" r="14" data-tip="第 2 輪前 · 沒看過的故事 loss 1.529"/><circle cx="390" cy="93.9" r="14" data-tip="第 3 輪前 · 沒看過的故事 loss 1.555"/><circle cx="530" cy="89.2" r="14" data-tip="最終模型 · 沒看過的故事 loss 1.576"/>
+          </g>
+        </svg>
+        <div class="viz-tip" style="position:absolute;pointer-events:none;display:none;background:#081122;border:1px solid #2a4068;color:#e6edf7;font-size:13px;padding:5px 9px;border-radius:6px;white-space:nowrap"></div>
+      </div>
+      <table style="margin-top:8px;font-size:13.5px" class="tight">
+        <tr><th>loss（nats / token）</th><th>第 1 輪前</th><th>第 2 輪前</th><th>第 3 輪前</th><th>最終</th></tr>
+        <tr><td>本地文本</td><td>1.719</td><td>1.355</td><td>1.120</td><td>0.980</td></tr>
+        <tr><td>沒看過的故事</td><td>1.550</td><td>1.529</td><td>1.555</td><td>1.576</td></tr>
+      </table>
+      <div class="card y" style="margin-top:10px;padding:12px 18px"><p><b>下一步</b>：較大的對話模型（約 1B）與實車硬體；llama.cpp 上游的 LoRA 訓練就緒後改傳 adapter；多台 Edge 與 Flower 編排。</p></div>
+    </div>
+    <div>
+      <div class="card a" style="margin-bottom:10px"><h3>做了什麼</h3><ul>
+        <li>Edge VM 內用 llama.cpp 微調 stories260K（29 萬參數），3 輪</li>
+        <li>每輪整個模型（1.2 MB）以 round key 加密後經 Zenoh 傳送；router 全程只見密文</li>
+        <li>Aggregator 依張量名稱做 FedAvg，結果寫回全域模型，edge 無法改動模型設定</li></ul></div>
+      <div class="card b"><h3>量到的事實</h3><ul>
+        <li>本地 loss 每輪下降；沒看過的故事大致持平（小模型、少量資料，最後一輪開始過擬合）</li>
+        <li>每次跑結果逐位元相同；QEMU 模擬下每輪約 80 秒評估、140 秒訓練</li>
+        <li>正式映像（venus-hee）逐位元不變：功能只在驗證用映像開啟</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- status ─────────────────────────────── -->
+<section class="slide">
+  <h2>目前狀態：已實作 vs. 設計目標</h2><div class="bar"></div>
+  <table>
+    <tr><th>項目</th><th class="ok">Demo 已實作並測試</th><th class="hl2">設計目標 / 規劃中</th></tr>
+    <tr><td>平台</td><td>Zircon hypervisor 上兩個 guest VM（QEMU arm64）</td><td>實車硬體</td></tr>
+    <tr><td>Key Manager</td><td>Rust 系統服務：open_round / provision_key / close_round；ECDSA 雙向驗證、ECIES 包裝、挑戰防重放、輪次生命週期</td><td>移入 TEE、硬體 RoT、attestation；KM 端加解密（Pattern A）、套件簽章驗證</td></tr>
+    <tr><td>資料路徑</td><td>VM 內 AES-256-GCM（Pattern B），AAD 綁 round id 與 sender</td><td>每幀簽章（區分同輪成員）、同輪防重放、參與者名單</td></tr>
+    <tr><td>模型</td><td>小型 LoRA（8×8 + rank-2）、FedAvg，3 輪；<b>開發分支：llama.cpp 全參數微調 stories260K（29 萬參數），3 輪，依張量名稱 FedAvg（測試通過，待整合）</b></td><td>約 1B 的車載對話模型；LoRA 訓練（待 llama.cpp 上游）；多台 Edge</td></tr>
+    <tr><td>Zenoh</td><td>1.9.0，vsock link，host router + client；MB 級模型以二進位幀、不丟包模式傳送</td><td>跨網路 TLS / QUIC + mTLS、router ACL、storage、階層式 router</td></tr>
+    <tr><td>驗證</td><td>router 監聽 <code>otg/fl/**</code> 不見明文 canary；垃圾幀注入；llama 版 loss 每輪下降、結果可重現</td><td>竄改幀專門測試、吞吐量量測</td></tr>
+  </table>
+</section>
+
+<!-- FW ─────────────────────────────── -->
+<section class="slide">
+  <h2>與 FL 框架對接：Flower（規劃）</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <p style="font-size:18px">Flower 是最普及的開源 FL 框架之一（Python）。我們的模型介面與它幾乎一一對應：</p>
+      <table style="margin-top:8px">
+        <tr><th>Flower</th><th>本案</th></tr>
+        <tr><td>ClientApp <code>train</code></td><td>Edge：本地訓練，回傳參數與樣本數</td></tr>
+        <tr><td>ClientApp <code>evaluate</code></td><td>Edge：以本地資料評估全域模型</td></tr>
+        <tr><td>Strategy（FedAvg / FedProx / FedAdam…）</td><td>Aggregator：聚合</td></tr>
+        <tr><td><code>Grid</code>（收送訊息的抽象層）</td><td>Zenoh + round key 加密</td></tr>
+      </table>
+      <ul style="margin-top:12px">
+        <li>做法：實作一個 <b>ZenohGrid</b>，讓 Flower 內建 strategy <b>不修改</b>就驅動我們的加密匯流排；不需要 Flower 的伺服器元件</li>
+        <li>對接 Flower 公開的 Grid / Strategy 介面並鎖定版本，不仿它的線上協定（近期版本已多次更換傳輸）；第一步先以短期驗證確認可行</li>
+      </ul>
+    </div>
+    <div>
+      <svg viewBox="0 0 520 330" width="100%">
+        <defs><marker id="fw" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3cc8b4"/></marker></defs>
+        <g font-size="14" fill="#fff" text-anchor="middle">
+          <rect x="60" y="10" width="400" height="120" rx="12" fill="#3a3216" stroke="#f2b545"/>
+          <text x="260" y="36" font-weight="700" fill="#f2b545">雲端 / Linux：全域 Aggregator（Python）</text>
+          <rect x="80" y="50" width="170" height="64" rx="8" fill="#4a3f1a"/><text x="165" y="78">Flower Strategy</text><text x="165" y="98" font-size="12" fill="#ffe7b0">FedAvg 等，原封不動</text>
+          <rect x="270" y="50" width="170" height="64" rx="8" fill="#16443f"/><text x="355" y="78">ZenohGrid</text><text x="355" y="98" font-size="12" fill="#cff">加解密 · KM client</text>
+          <line x1="355" y1="132" x2="355" y2="188" stroke="#3cc8b4" stroke-width="2.5" marker-end="url(#fw)"/>
+          <line x1="300" y1="188" x2="300" y2="134" stroke="#3cc8b4" stroke-width="2.5" marker-end="url(#fw)"/>
+          <text x="420" y="165" fill="#3cc8b4" font-size="13">Zenoh（密文）</text>
+          <rect x="60" y="190" width="400" height="130" rx="12" fill="#13284a" stroke="#5aa9ff"/>
+          <text x="260" y="216" font-weight="700" fill="#5aa9ff">車上 hypervisor</text>
+          <rect x="80" y="232" width="110" height="70" rx="8" fill="#16443f"/><text x="135" y="272">Router</text>
+          <rect x="210" y="232" width="110" height="70" rx="8" fill="#1d3a66"/><text x="265" y="262">Edge VM</text><text x="265" y="282" font-size="12" fill="#cfe3ff">Rust · LoRA</text>
+          <rect x="340" y="232" width="110" height="70" rx="8" fill="#2a2150"/><text x="395" y="262">Key Manager</text><text x="395" y="282" font-size="12" fill="#ddd0ff">發鑰</text>
+        </g>
+      </svg>
+      <div class="card y" style="margin-top:8px"><p><b>步驟</b>：0. 一天的可行性驗證　1. Linux 上的端到端原型（不動車端）　2. Edge 改用 Flower 的資料模型、支援多台 Edge　3. 車端 Zenoh 加開對外連線（TCP，之後 TLS / mTLS），接雲端 Aggregator</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 24 ─────────────────────────────── -->
+<section class="slide">
+  <h2>總結</h2><div class="bar"></div>
+  <div class="cols c2">
+    <div>
+      <div class="step"><div class="n">1</div><p><b>SOA 解耦</b>：Trainer、Aggregator、Key Manager 都是獨立服務；L1 / L2 / L3 由設定決定，換模型、換聚合演算法、換信任根都不牽動其他服務。</p></div>
+      <div class="step"><div class="n">2</div><p><b>Zenoh</b>：peer / client / router 任意拓撲；vsock、TCP、TLS、QUIC、serial、SHM 同一 API；mTLS + ACL 管住誰能接入、能做什麼。</p></div>
+      <div class="step"><div class="n">3</div><p><b>天生適合 FL</b>：扇出下發、多對一回收、在線偵測、晚到者補發、階層聚合、MCU 到雲端。</p></div>
+      <div class="step"><div class="n">4</div><p><b>Round key</b>：在逐跳的 mTLS 之上提供<b>端到端</b>機密性與輪次綁定，金鑰由 Key Manager 控管（目標：TEE），且不拖慢資料路徑。</p></div>
+    </div>
+    <div class="center" style="align-items:center">
+      <div class="quote" style="font-size:24px;line-height:1.6">傳輸安全決定<b>誰能進門</b>；<br>ACL 決定<b>能進哪個房間</b>；<br>Round key 決定<b class="hl">誰看得懂桌上的文件</b>。</div>
+      <p style="margin-top:40px;font-size:30px;font-weight:800">Q &amp; A</p>
+    </div>
+  </div>
+</section>
+
+</div>
+<script>
+(function(){
+  const slides=[...document.querySelectorAll('.slide')];
+  slides.forEach((s,i)=>s.dataset.n=(i+1)+' / '+slides.length);
+  let cur=0;
+  const fromHash=parseInt(location.hash.slice(1),10);
+  if(fromHash>0&&fromHash<=slides.length)cur=fromHash-1;
+  function show(i){
+    cur=Math.max(0,Math.min(slides.length-1,i));
+    slides.forEach((s,j)=>s.classList.toggle('active',j===cur));
+    document.getElementById('progress').style.width=((cur+1)/slides.length*100)+'%';
+    history.replaceState(null,'','#'+(cur+1));
+  }
+  function fit(){
+    const s=Math.min(innerWidth/1280,innerHeight/720);
+    document.getElementById('deck').style.transform='translate(-50%,-50%) scale('+s+')';
+  }
+  addEventListener('resize',fit);
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();show(cur+1)}
+    else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(cur-1)}
+    else if(e.key==='Home')show(0);
+    else if(e.key==='End')show(slides.length-1);
+    else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+  });
+  addEventListener('click',e=>{if(e.target.closest('a'))return;(e.clientX>innerWidth/3)?show(cur+1):show(cur-1)});
+  let tx=null;
+  addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+  addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>40)show(cur+(d<0?1:-1));tx=null});
+  document.querySelectorAll('.viz').forEach(v=>{
+    const tip=v.querySelector('.viz-tip');
+    v.querySelectorAll('[data-tip]').forEach(h=>{
+      h.addEventListener('mouseenter',()=>{tip.textContent=h.dataset.tip;tip.style.display='block';});
+      h.addEventListener('mousemove',e=>{const r=v.getBoundingClientRect();const s=r.width/v.offsetWidth;tip.style.left=((e.clientX-r.left)/s+12)+'px';tip.style.top=((e.clientY-r.top)/s-30)+'px';});
+      h.addEventListener('mouseleave',()=>{tip.style.display='none';});
+      h.addEventListener('click',e=>e.stopPropagation());
+    });
+  });
+  fit();show(cur);
+})();
+</script>
+</body>
+</html>
